@@ -1,0 +1,69 @@
+from datetime import timedelta
+
+from django.contrib.auth.password_validation import validate_password
+from django.db import transaction
+from django.utils import timezone
+from rest_framework import serializers
+
+from accounts.models import User
+
+from .models import Invitation, Membership
+from django.core.exceptions import ValidationError as DjangoValidationError
+
+
+class MemberSerializer(serializers.ModelSerializer):
+    email = serializers.EmailField(source="user.email")
+
+    class Meta:
+        model = Membership
+        fields = ["id", "email", "role"]
+
+
+class InvitationSerializer(serializers.ModelSerializer):
+    role = serializers.ChoiceField(choices=["agent", "member"])
+
+    class Meta:
+        model = Invitation
+        fields = ["email", "role", "token"]
+        read_only_fields = ["token"]
+
+
+class AcceptInvitationSerializer(serializers.Serializer):
+    token = serializers.UUIDField()
+    password = serializers.CharField(write_only=True)
+
+    def validate_password(self, value):
+        if len(value) < 8:
+            raise serializers.ValidationError("Use at least 8 characters.")
+        return value
+
+    @transaction.atomic
+    def create(self, data):
+        invite = Invitation.objects.select_for_update().filter(
+            token=data["token"],
+            accepted_at=None,
+            created_at__gte=timezone.now() - timedelta(days=7),
+        ).first()
+        if not invite:
+            raise serializers.ValidationError({"token": "Invalid or expired invite."})
+
+        email = invite.email.lower()
+        user = User.objects.filter(email=email).first()
+        if user is None:
+            try:
+                validate_password(data["password"])
+            except DjangoValidationError as error:
+                raise serializers.ValidationError({"password": error.messages})
+            user = User.objects.create_user(email=email, password=data["password"])
+        elif not user.check_password(data["password"]):
+            raise serializers.ValidationError({"password": "Wrong password."})
+
+        membership, _ = Membership.objects.get_or_create(
+            user=user, organization=invite.organization, defaults={"role": invite.role}
+        )
+        invite.accepted_at = timezone.now()
+        invite.save(update_fields=["accepted_at"])
+        return membership
+
+    def to_representation(self, membership):
+        return {"organization": membership.organization_id, "role": membership.role}
