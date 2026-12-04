@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'accounts',
     'organizations',
+    'tickets',
 ]
 AUTH_USER_MODEL = "accounts.User"
 
