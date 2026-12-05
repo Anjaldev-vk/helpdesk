@@ -130,3 +130,11 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
+
+KEYS_DIR = BASE_DIR.parent / "keys"
+
+SIMPLE_JWT = {
+    "ALGORITHM": "RS256",
+    "SIGNING_KEY": (KEYS_DIR / "jwt_private.pem").read_text(),
+    "VERIFYING_KEY": (KEYS_DIR / "jwt_public.pem").read_text(),
+}

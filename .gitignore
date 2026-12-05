@@ -1,5 +1,6 @@
 # Secrets
 .env
+keys/
 
 # Python
 .venv/
