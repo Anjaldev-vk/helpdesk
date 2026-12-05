@@ -50,3 +50,14 @@ def test_member_cannot_see_internal_comment():
     # Only the normal reply should come back
     assert response.status_code == 200
     assert [c["body"] for c in response.data] == ["Visible"]
+
+@pytest.mark.django_db
+def test_search_tickets():
+    org = Organization.objects.create(name="A", slug="a")
+    client, user = make_client(org, "m@test.com", "member")
+    for title in ["Laptop broken", "Salary question"]:
+        Ticket.objects.create(organization=org, created_by=user, title=title, description="Help")
+
+    response = client.get(f"/api/orgs/{org.id}/tickets/?search=laptop")
+
+    assert [t["title"] for t in response.data["results"]] == ["Laptop broken"]

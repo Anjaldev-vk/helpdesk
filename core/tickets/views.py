@@ -1,12 +1,15 @@
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import generics, permissions
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
 
 from organizations.models import Membership
 from organizations.permissions import IsOrgMember
 
+from .filters import TicketFilter
 from .models import Ticket
 from .serializers import CommentSerializer, TicketSerializer, TicketUpdateSerializer
 
@@ -47,6 +50,10 @@ class TicketAccessMixin:
 class TicketListCreateView(TicketAccessMixin, generics.ListCreateAPIView):
     serializer_class = TicketSerializer
     pagination_class = TicketPagination
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filterset_class = TicketFilter
+    search_fields = ["title", "description"]
+    ordering_fields = ["created_at", "priority"]
 
     def perform_create(self, serializer):
         serializer.save(
