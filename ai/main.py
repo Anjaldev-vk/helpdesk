@@ -1,8 +1,10 @@
 from fastapi import Depends, FastAPI
 
 from auth import get_current_user_id, get_membership
+from documents import router as documents_router
 
 app = FastAPI(title="Helpdesk AI Service")
+app.include_router(documents_router)
 
 
 @app.get("/health")
