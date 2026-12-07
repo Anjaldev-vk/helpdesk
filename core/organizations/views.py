@@ -27,6 +27,7 @@ class AcceptInvitationView(generics.CreateAPIView):
     serializer_class = AcceptInvitationSerializer
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
+    throttle_scope = "invite_accept"
 
     def perform_create(self, serializer):
         serializer.save()
