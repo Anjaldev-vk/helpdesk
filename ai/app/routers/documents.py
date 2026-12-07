@@ -1,13 +1,15 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth import get_membership
-from db import get_session
-from models import Document
+from app.auth import get_membership
+from app.db import get_session
+from app.embeddings import chunk_text, embed_passages
+from app.models import Chunk, Document
 
 router = APIRouter(prefix="/orgs/{org_id}/documents", tags=["documents"])
 MAX_BYTES = 1_000_000
@@ -40,11 +42,24 @@ async def upload(
     except UnicodeDecodeError:
         raise HTTPException(400, "File must be UTF-8 text")
 
+    pieces = chunk_text(content)
+    if not pieces:
+        raise HTTPException(400, "File is empty")
+    # Embedding is CPU work, so keep it off the event loop
+    vectors = await run_in_threadpool(embed_passages, pieces)
+
     document = Document(
-        org_id=member["org_id"], filename=name[:255],
-        content=content, uploaded_by=member["user_id"],
+        org_id=member["org_id"],
+        filename=name[:255],
+        content=content,
+        uploaded_by=member["user_id"],
     )
     session.add(document)
+    await session.flush()  # gives us document.id
+    session.add_all([
+        Chunk(document_id=document.id, org_id=member["org_id"], text=t, embedding=v)
+        for t, v in zip(pieces, vectors)
+    ])
     await session.commit()
     await session.refresh(document)
     return document

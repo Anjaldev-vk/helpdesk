@@ -8,6 +8,10 @@ dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
     "fastapi[standard]>=0.165.1",
+    "fastembed>=0.9.1",
+    "langchain-google-genai>=4.5.4",
+    "langgraph>=1.2.25",
+    "pgvector>=0.5.1",
     "pyjwt[crypto]>=2.15.1",
     "python-dotenv>=1.2.4",
     "sqlalchemy[asyncio]>=2.1.10",
@@ -17,3 +21,7 @@ dependencies = [
 dev = [
     "pytest>=9.2.0",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

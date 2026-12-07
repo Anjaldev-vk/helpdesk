@@ -1,0 +1,27 @@
+# Retrieval Evaluation Notes
+
+Evaluated against 6 made-up company policy documents (`vpn.md`, `leave.md`, `payroll.md`, `laptop.md`, `password.md`, `expenses.md`) uploaded to organization `1`, using 20 employee-phrased queries in `ai/scripts/eval_retrieval.py`.
+
+## Baseline (`size=800, overlap=150`)
+
+- **top-1:** `18/20`
+- **top-3:** `20/20`
+
+### Misses and Why They Happened
+
+1. **`"I forgot my login phrase and can't open my email"`** -> returned `['leave.md', 'password.md', 'vpn.md']` (expected `password.md`)
+   - Top chunk (`score=0.5815`) was the short 257-character tail chunk of `leave.md` (`"advance approval. If you wake up unwell... message your manager..."`).
+   - Meanwhile, the relevant `password.md` chunk (`score=0.5528`) was 800 characters covering three separate topics (SSO/passphrase policy, account lockouts/inbox access, and YubiKey setup), which diluted the signal for the middle paragraph about being unable to open an inbox.
+2. **`"Do I need manager sign-off before booking an expensive flight?"`** -> returned `['leave.md', 'expenses.md', 'leave.md']` (expected `expenses.md`)
+   - The same 257-character tail chunk of `leave.md` scored `0.6496` because it repeated `"approval"` and `"manager"`, narrowly beating the 800-character `expenses.md` chunk (`score=0.6487`) whose travel-approval rule was mixed with meal per-diem and missing-receipt rules.
+
+## Experiment: Smaller Chunk Size (`size=400, overlap=80`)
+
+Changed `chunk_text` defaults in `ai/app/embeddings.py` from `size=800, overlap=150` to `size=400, overlap=80`, cleared organization `1` documents, and re-uploaded the same 6 `.md` files.
+
+- **top-1:** `20/20`
+- **top-3:** `20/20`
+
+### Takeaway
+
+Reducing chunk size from `800` to `400` kept each chunk focused on a single sub-topic instead of blending three unrelated paragraphs into one vector, eliminating both top-1 misses (`+2/20` on top-1).
