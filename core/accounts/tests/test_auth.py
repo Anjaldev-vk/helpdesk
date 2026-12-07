@@ -29,3 +29,15 @@ def test_duplicate_email_is_rejected():
     client = APIClient()
     client.post("/api/auth/register/", DATA)
     assert client.post("/api/auth/register/", DATA).status_code == 400
+
+
+@pytest.mark.django_db
+def test_mixed_case_login_succeeds():
+    client = APIClient()
+    assert client.post("/api/auth/register/", DATA).status_code == 201
+
+    login = client.post(
+        "/api/auth/login/", {"email": "A@Test.Com", "password": DATA["password"]}
+    )
+    assert login.status_code == 200
+    assert "access" in login.data
