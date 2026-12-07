@@ -27,6 +27,24 @@ class InvitationSerializer(serializers.ModelSerializer):
         fields = ["email", "role", "token"]
         read_only_fields = ["token"]
 
+    def validate_email(self, value):
+        return value.lower()
+
+    def validate(self, data):
+        org_id = self.context["view"].kwargs["org_id"]
+        if Membership.objects.filter(
+            organization_id=org_id, user__email=data["email"]
+        ).exists():
+            raise serializers.ValidationError({"email": "Already a member."})
+        if Invitation.objects.filter(
+            organization_id=org_id,
+            email=data["email"],
+            accepted_at=None,
+            created_at__gte=timezone.now() - timedelta(days=7),
+        ).exists():
+            raise serializers.ValidationError({"email": "Invite already pending."})
+        return data
+
 
 class AcceptInvitationSerializer(serializers.Serializer):
     token = serializers.UUIDField()
