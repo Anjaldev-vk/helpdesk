@@ -13,9 +13,11 @@ ALLOWED_STATUS_CHANGES = {
 class TicketSerializer(serializers.ModelSerializer):
     class Meta:
         model = Ticket
-        fields = ["id", "title", "description", "priority", "team",
-                  "assignee", "status", "created_by", "created_at"]
-        read_only_fields = ["assignee", "status", "created_by", "created_at"]
+        fields = [
+            "id", "title", "description", "priority", "team",
+            "assignee", "status", "due_at", "created_by", "created_at",
+        ]
+        read_only_fields = ["assignee", "status", "due_at", "created_by", "created_at"]
 
     def validate_team(self, team):
         if team and team.organization_id != self.context["view"].kwargs["org_id"]:
@@ -25,7 +27,7 @@ class TicketSerializer(serializers.ModelSerializer):
 
 class TicketUpdateSerializer(TicketSerializer):
     class Meta(TicketSerializer.Meta):
-        read_only_fields = ["title", "description", "created_by", "created_at"]
+        read_only_fields = ["title", "description", "due_at", "created_by", "created_at"]
 
     def validate_assignee(self, member):
         if member and (

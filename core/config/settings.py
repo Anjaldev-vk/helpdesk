@@ -144,3 +144,9 @@ SIMPLE_JWT = {
 CELERY_BROKER_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
 DEFAULT_FROM_EMAIL = "DeskPilot <no-reply@deskpilot.local>"
 FRONTEND_URL = "http://localhost:5173"
+CELERY_BEAT_SCHEDULE = {
+    "flag-overdue-tickets": {
+        "task": "tickets.tasks.flag_overdue_tickets",
+        "schedule": 300.0,  # every 5 minutes
+    },
+}

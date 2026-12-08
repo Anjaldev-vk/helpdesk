@@ -25,3 +25,8 @@ Changed `chunk_text` defaults in `ai/app/embeddings.py` from `size=800, overlap=
 ### Takeaway
 
 Reducing chunk size from `800` to `400` kept each chunk focused on a single sub-topic instead of blending three unrelated paragraphs into one vector, eliminating both top-1 misses (`+2/20` on top-1).
+
+## Known Gaps / Future Improvements
+
+- **Ticket SLA deadline on priority change:** When a ticket is created, `due_at` is computed from its initial `priority` (`RESPONSE_TIME`). If an agent or owner later updates the ticket's `priority` via `PATCH`, `due_at` is not recalculated.
+

@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import generics, permissions
 from rest_framework.exceptions import PermissionDenied
@@ -12,6 +15,13 @@ from organizations.permissions import IsOrgMember
 from .filters import TicketFilter
 from .models import Ticket
 from .serializers import CommentSerializer, TicketSerializer, TicketUpdateSerializer
+
+
+RESPONSE_TIME = {
+    "high": timedelta(hours=4),
+    "medium": timedelta(hours=24),
+    "low": timedelta(hours=72),
+}
 
 
 class TicketPagination(PageNumberPagination):
@@ -56,8 +66,11 @@ class TicketListCreateView(TicketAccessMixin, generics.ListCreateAPIView):
     ordering_fields = ["created_at", "priority"]
 
     def perform_create(self, serializer):
+        priority = serializer.validated_data.get("priority", Ticket.Priority.MEDIUM)
         serializer.save(
-            organization_id=self.kwargs["org_id"], created_by=self.request.user
+            organization_id=self.kwargs["org_id"],
+            created_by=self.request.user,
+            due_at=timezone.now() + RESPONSE_TIME[priority],
         )
 
 
