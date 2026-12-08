@@ -1,6 +1,8 @@
 from datetime import timedelta
 
-from django.db.models import Q
+from django.core.cache import cache
+from django.db import transaction
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
@@ -8,9 +10,11 @@ from rest_framework import generics, permissions
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from organizations.models import Membership
-from organizations.permissions import IsOrgMember
+from organizations.permissions import IsOrgMember, IsOrgOwner
 
 from .filters import TicketFilter
 from .models import Ticket
@@ -72,6 +76,7 @@ class TicketListCreateView(TicketAccessMixin, generics.ListCreateAPIView):
             created_by=self.request.user,
             due_at=timezone.now() + RESPONSE_TIME[priority],
         )
+        transaction.on_commit(lambda: cache.delete(stats_key(self.kwargs["org_id"])))
 
 
 class TicketDetailView(TicketAccessMixin, generics.RetrieveUpdateAPIView):
@@ -86,6 +91,7 @@ class TicketDetailView(TicketAccessMixin, generics.RetrieveUpdateAPIView):
         if self.get_membership().role == Membership.Role.MEMBER:
             raise PermissionDenied("Only agents and owners can update tickets.")
         serializer.save()
+        transaction.on_commit(lambda: cache.delete(stats_key(self.kwargs["org_id"])))
 
 
 class CommentListCreateView(TicketAccessMixin, generics.ListCreateAPIView):
@@ -107,3 +113,24 @@ class CommentListCreateView(TicketAccessMixin, generics.ListCreateAPIView):
         if is_member and serializer.validated_data.get("is_internal"):
             raise PermissionDenied("Members cannot write internal notes.")
         serializer.save(ticket=ticket, author=self.request.user)
+
+
+def stats_key(org_id):
+    return f"stats:{org_id}"
+
+
+class TicketStatsView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsOrgOwner]
+
+    def get(self, request, org_id):
+        data = cache.get(stats_key(org_id))
+        if data is None:
+            rows = (
+                Ticket.objects.filter(organization_id=org_id)
+                .values("status")
+                .annotate(n=Count("id"))
+            )
+            data = {status: 0 for status in Ticket.Status.values}
+            data.update({row["status"]: row["n"] for row in rows})
+            cache.set(stats_key(org_id), data, timeout=60)
+        return Response(data)
