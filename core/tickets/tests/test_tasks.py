@@ -5,8 +5,9 @@ from django.utils import timezone
 
 from accounts.models import User
 from organizations.models import Organization
-from tickets.models import Ticket
-from tickets.tasks import flag_overdue_tickets
+from tickets import storage
+from tickets.models import Attachment, Ticket
+from tickets.tasks import cleanup_stale_pending_attachments, flag_overdue_tickets
 
 
 @pytest.mark.django_db
@@ -45,3 +46,38 @@ def test_overdue_tickets_are_flagged_once():
     assert not_due.overdue_notified_at is None
     assert closed.overdue_notified_at is None
     assert flag_overdue_tickets() == 0
+
+
+@pytest.mark.django_db
+def test_cleanup_stale_pending_attachments(monkeypatch):
+    deleted_keys = []
+    monkeypatch.setattr(storage, "delete_object", lambda key: deleted_keys.append(key))
+
+    org = Organization.objects.create(name="A", slug="a")
+    user = User.objects.create_user(email="u@test.com", password="x")
+    ticket = Ticket.objects.create(
+        organization=org, created_by=user, title="T", description="x"
+    )
+    stale_pending = Attachment.objects.create(
+        ticket=ticket, uploaded_by=user, filename="old.txt",
+        content_type="text/plain", size=5, key="k/old",
+    )
+    fresh_pending = Attachment.objects.create(
+        ticket=ticket, uploaded_by=user, filename="new.txt",
+        content_type="text/plain", size=5, key="k/new",
+    )
+    old_uploaded = Attachment.objects.create(
+        ticket=ticket, uploaded_by=user, filename="done.txt",
+        content_type="text/plain", size=5, key="k/done",
+        status=Attachment.Status.UPLOADED,
+    )
+    old_time = timezone.now() - timedelta(days=2)
+    Attachment.objects.filter(pk__in=[stale_pending.pk, old_uploaded.pk]).update(
+        created_at=old_time
+    )
+
+    assert cleanup_stale_pending_attachments() == 1
+    assert deleted_keys == ["k/old"]
+    assert not Attachment.objects.filter(pk=stale_pending.pk).exists()
+    assert Attachment.objects.filter(pk=fresh_pending.pk).exists()
+    assert Attachment.objects.filter(pk=old_uploaded.pk).exists()

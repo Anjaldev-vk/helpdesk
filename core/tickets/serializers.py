@@ -49,3 +49,13 @@ class CommentSerializer(serializers.ModelSerializer):
         model = Comment
         fields = ["id", "body", "is_internal", "author", "created_at"]
         read_only_fields = ["author", "created_at"]
+
+
+ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/png", "text/plain"]
+MAX_SIZE = 10 * 1024 * 1024
+
+
+class AttachmentCreateSerializer(serializers.Serializer):
+    filename = serializers.CharField(max_length=255)
+    content_type = serializers.ChoiceField(choices=ALLOWED_TYPES)
+    size = serializers.IntegerField(min_value=1, max_value=MAX_SIZE)

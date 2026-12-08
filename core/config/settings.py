@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     'accounts',
     'organizations',
     'tickets',
+    'billing',
 ]
 AUTH_USER_MODEL = "accounts.User"
 
@@ -149,6 +150,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "tickets.tasks.flag_overdue_tickets",
         "schedule": 300.0,  # every 5 minutes
     },
+    "cleanup-stale-pending-attachments": {
+        "task": "tickets.tasks.cleanup_stale_pending_attachments",
+        "schedule": 3600.0,  # every hour
+    },
 }
 
 CACHES = {
@@ -157,3 +162,10 @@ CACHES = {
         "LOCATION": os.environ.get("REDIS_CACHE_URL", "redis://localhost:6379/1"),
     }
 }
+
+AWS_S3_BUCKET = os.environ.get("AWS_S3_BUCKET", "")
+AWS_S3_REGION = os.environ.get("AWS_S3_REGION", "ap-south-1")
+
+RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "")
+RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "")
+RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "")

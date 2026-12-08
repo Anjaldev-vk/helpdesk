@@ -29,4 +29,8 @@ Reducing chunk size from `800` to `400` kept each chunk focused on a single sub-
 ## Known Gaps / Future Improvements
 
 - **Ticket SLA deadline on priority change:** When a ticket is created, `due_at` is computed from its initial `priority` (`RESPONSE_TIME`). If an agent or owner later updates the ticket's `priority` via `PATCH`, `due_at` is not recalculated.
+- **Stale pending S3 attachments:** Added `tickets.tasks.cleanup_stale_pending_attachments` on an hourly Celery Beat schedule (`3600.0s`) to delete `pending` `Attachment` records (and any orphaned S3 object) older than 24 hours.
+- **Billing & subscriptions:** Plan limits (such as a member cap on the free plan) are not enforced yet, refunds are not handled yet, and the frontend will also need a client-side payment verification step for an instant "success" screen alongside the authoritative webhook.
+
+
 
