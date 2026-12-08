@@ -24,8 +24,7 @@ class InvitationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Invitation
-        fields = ["email", "role", "token"]
-        read_only_fields = ["token"]
+        fields = ["email", "role"]
 
     def validate_email(self, value):
         return value.lower()

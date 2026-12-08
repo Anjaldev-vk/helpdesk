@@ -21,7 +21,8 @@ def test_reused_or_expired_invite_returns_400():
         {"email": "NewUser@Test.com", "role": "member"},
     )
     assert created.status_code == 201
-    token = created.data["token"]
+    assert "token" not in created.data
+    token = str(Invitation.objects.get(organization=org, email="newuser@test.com").token)
 
     anon = APIClient()
     first = anon.post(
@@ -92,3 +93,25 @@ def test_duplicate_and_existing_member_invites_rejected():
         {"email": "Pending@Test.com", "role": "member"},
     )
     assert duplicate.status_code == 400
+
+
+@pytest.mark.django_db
+def test_invite_queues_email(monkeypatch, django_capture_on_commit_callbacks):
+    calls = []
+    monkeypatch.setattr(
+        "organizations.views.send_invitation_email.delay", lambda pk: calls.append(pk)
+    )
+    org = Organization.objects.create(name="A", slug="a")
+    owner = User.objects.create_user(email="owner@test.com", password="x")
+    Membership.objects.create(user=owner, organization=org, role="owner")
+
+    client = APIClient()
+    client.force_authenticate(owner)
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.post(
+            f"/api/orgs/{org.id}/invitations/",
+            {"email": "queued@test.com", "role": "member"},
+        )
+    assert response.status_code == 201
+    assert "token" not in response.data
+    assert len(calls) == 1

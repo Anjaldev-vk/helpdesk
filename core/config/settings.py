@@ -140,3 +140,7 @@ SIMPLE_JWT = {
     "SIGNING_KEY": (KEYS_DIR / "jwt_private.pem").read_text(),
     "VERIFYING_KEY": (KEYS_DIR / "jwt_public.pem").read_text(),
 }
+
+CELERY_BROKER_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+DEFAULT_FROM_EMAIL = "DeskPilot <no-reply@deskpilot.local>"
+FRONTEND_URL = "http://localhost:5173"

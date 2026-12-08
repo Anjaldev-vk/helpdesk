@@ -1,8 +1,10 @@
+from django.db import transaction
 from rest_framework import generics, permissions
 
 from .models import Membership
 from .permissions import IsOrgMember, IsOrgOwner
 from .serializers import AcceptInvitationSerializer, InvitationSerializer, MemberSerializer
+from .tasks import send_invitation_email
 
 
 class MemberListView(generics.ListAPIView):
@@ -20,7 +22,9 @@ class InviteView(generics.CreateAPIView):
     permission_classes = [permissions.IsAuthenticated, IsOrgOwner]
 
     def perform_create(self, serializer):
-        serializer.save(organization_id=self.kwargs["org_id"])
+        invite = serializer.save(organization_id=self.kwargs["org_id"])
+        # Queue only after the database commit succeeds
+        transaction.on_commit(lambda: send_invitation_email.delay(invite.id))
 
 
 class AcceptInvitationView(generics.CreateAPIView):
