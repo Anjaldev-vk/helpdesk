@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     'organizations',
     'tickets',
     'billing',
+    'events',
 ]
 AUTH_USER_MODEL = "accounts.User"
 
@@ -154,6 +155,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "tickets.tasks.cleanup_stale_pending_attachments",
         "schedule": 3600.0,  # every hour
     },
+    "publish-outbox": {
+        "task": "events.tasks.publish_outbox_events",
+        "schedule": 30.0,
+    },
 }
 
 CACHES = {
@@ -169,3 +174,4 @@ AWS_S3_REGION = os.environ.get("AWS_S3_REGION", "ap-south-1")
 RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "")
 RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "")
 RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "")
+KAFKA_BOOTSTRAP_SERVERS = os.environ.get("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")

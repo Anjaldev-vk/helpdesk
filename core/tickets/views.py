@@ -17,6 +17,7 @@ from rest_framework.views import APIView
 
 from organizations.models import Membership
 from organizations.permissions import IsOrgMember, IsOrgOwner
+from events.outbox import record_event
 
 from . import storage
 from .filters import TicketFilter
@@ -78,14 +79,22 @@ class TicketListCreateView(TicketAccessMixin, generics.ListCreateAPIView):
     search_fields = ["title", "description"]
     ordering_fields = ["created_at", "priority"]
 
+    @transaction.atomic
     def perform_create(self, serializer):
+        org_id = self.kwargs["org_id"]
         priority = serializer.validated_data.get("priority", Ticket.Priority.MEDIUM)
-        serializer.save(
-            organization_id=self.kwargs["org_id"],
+        ticket = serializer.save(
+            organization_id=org_id,
             created_by=self.request.user,
             due_at=timezone.now() + RESPONSE_TIME[priority],
         )
-        transaction.on_commit(lambda: cache.delete(stats_key(self.kwargs["org_id"])))
+        record_event("ticket.created", ticket.id, {
+            "ticket_id": ticket.id,
+            "org_id": org_id,
+            "title": ticket.title,
+            "description": ticket.description,
+        })
+        transaction.on_commit(lambda: cache.delete(stats_key(org_id)))
 
 
 class TicketDetailView(TicketAccessMixin, generics.RetrieveUpdateAPIView):
