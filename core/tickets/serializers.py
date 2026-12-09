@@ -25,9 +25,23 @@ class TicketSerializer(serializers.ModelSerializer):
         return team
 
 
-class TicketUpdateSerializer(TicketSerializer):
+AI_FIELDS = [
+    "ai_category", "ai_priority", "ai_draft",
+    "ai_sources", "ai_needs_human", "ai_analyzed_at",
+]
+
+
+class TicketAgentSerializer(TicketSerializer):
     class Meta(TicketSerializer.Meta):
-        read_only_fields = ["title", "description", "due_at", "created_by", "created_at"]
+        fields = TicketSerializer.Meta.fields + AI_FIELDS
+        read_only_fields = TicketSerializer.Meta.read_only_fields + AI_FIELDS
+
+
+class TicketUpdateSerializer(TicketAgentSerializer):
+    class Meta(TicketAgentSerializer.Meta):
+        read_only_fields = [
+            "title", "description", "due_at", "created_by", "created_at",
+        ] + AI_FIELDS
 
     def validate_assignee(self, member):
         if member and (

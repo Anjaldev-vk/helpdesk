@@ -22,10 +22,12 @@ from events.outbox import record_event
 from . import storage
 from .filters import TicketFilter
 from .models import Attachment, Ticket
+from .realtime import notify
 from .serializers import (
     MAX_SIZE,
     AttachmentCreateSerializer,
     CommentSerializer,
+    TicketAgentSerializer,
     TicketSerializer,
     TicketUpdateSerializer,
 )
@@ -36,6 +38,10 @@ RESPONSE_TIME = {
     "medium": timedelta(hours=24),
     "low": timedelta(hours=72),
 }
+
+
+def serializer_for(role):
+    return TicketSerializer if role == Membership.Role.MEMBER else TicketAgentSerializer
 
 
 class TicketPagination(PageNumberPagination):
@@ -72,12 +78,16 @@ class TicketAccessMixin:
 
 
 class TicketListCreateView(TicketAccessMixin, generics.ListCreateAPIView):
-    serializer_class = TicketSerializer
     pagination_class = TicketPagination
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_class = TicketFilter
     search_fields = ["title", "description"]
     ordering_fields = ["created_at", "priority"]
+
+    def get_serializer_class(self):
+        if getattr(self, "swagger_fake_view", False):  # API docs generation
+            return TicketAgentSerializer
+        return serializer_for(self.get_membership().role)
 
     @transaction.atomic
     def perform_create(self, serializer):
@@ -94,6 +104,7 @@ class TicketListCreateView(TicketAccessMixin, generics.ListCreateAPIView):
             "title": ticket.title,
             "description": ticket.description,
         })
+        transaction.on_commit(lambda: notify(org_id, ticket.id, "created"))
         transaction.on_commit(lambda: cache.delete(stats_key(org_id)))
 
 
@@ -101,14 +112,21 @@ class TicketDetailView(TicketAccessMixin, generics.RetrieveUpdateAPIView):
     http_method_names = ["get", "patch"]
 
     def get_serializer_class(self):
+        if getattr(self, "swagger_fake_view", False):
+            return TicketAgentSerializer
         if self.request.method == "PATCH":
             return TicketUpdateSerializer
-        return TicketSerializer
+        return serializer_for(self.get_membership().role)
 
     def perform_update(self, serializer):
         if self.get_membership().role == Membership.Role.MEMBER:
             raise PermissionDenied("Only agents and owners can update tickets.")
-        serializer.save()
+        ticket = serializer.save()
+        transaction.on_commit(
+            lambda: notify(
+                ticket.organization_id, ticket.id, "updated", user_id=ticket.created_by_id
+            )
+        )
         transaction.on_commit(lambda: cache.delete(stats_key(self.kwargs["org_id"])))
 
 
@@ -130,7 +148,11 @@ class CommentListCreateView(TicketAccessMixin, generics.ListCreateAPIView):
         is_member = self.get_membership().role == Membership.Role.MEMBER
         if is_member and serializer.validated_data.get("is_internal"):
             raise PermissionDenied("Members cannot write internal notes.")
-        serializer.save(ticket=ticket, author=self.request.user)
+        comment = serializer.save(ticket=ticket, author=self.request.user)
+        creator = None if comment.is_internal else ticket.created_by_id  # internal notes: staff only
+        transaction.on_commit(
+            lambda: notify(ticket.organization_id, ticket.id, "comment", user_id=creator)
+        )
 
 
 def stats_key(org_id):

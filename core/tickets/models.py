@@ -36,6 +36,12 @@ class Ticket(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     due_at = models.DateTimeField(null=True, blank=True)
     overdue_notified_at = models.DateTimeField(null=True, blank=True)
+    ai_category = models.CharField(max_length=20, blank=True)
+    ai_priority = models.CharField(max_length=10, blank=True)
+    ai_draft = models.TextField(blank=True)
+    ai_sources = models.JSONField(default=list, blank=True)
+    ai_needs_human = models.BooleanField(null=True, blank=True)
+    ai_analyzed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-id"]
