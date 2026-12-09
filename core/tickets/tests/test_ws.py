@@ -19,6 +19,7 @@ async def test_bad_token_is_rejected():
     output = await communicator.receive_output()
     assert output["type"] == "websocket.close"
     assert output["code"] == 4401
+    await communicator.disconnect()
 
 
 @pytest.mark.django_db(transaction=True)
@@ -61,3 +62,4 @@ async def test_non_member_is_rejected():
     output = await communicator.receive_output()
     assert output["type"] == "websocket.close"
     assert output["code"] == 4401
+    await communicator.disconnect()

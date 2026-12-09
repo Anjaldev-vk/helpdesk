@@ -1,0 +1,178 @@
+import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from "@reduxjs/toolkit/query";
+
+import { loggedOut, tokensRefreshed } from "./features/auth/authSlice";
+import type { RootState } from "./store";
+
+export interface Tokens {
+  access: string;
+  refresh: string;
+}
+export interface Me {
+  id: number;
+  email: string;
+  organizations: { id: number; membership_id: number; name: string; role: string }[];
+}
+export interface TicketDetail extends Ticket {
+  team: number | null;
+  assignee: number | null; // a membership id, not a user id
+  created_by: number;
+  due_at: string | null;
+  // present only for owners and agents
+  ai_category?: string;
+  ai_priority?: string;
+  ai_draft?: string;
+  ai_sources?: string[];
+  ai_needs_human?: boolean | null;
+  ai_analyzed_at?: string | null;
+}
+export interface Comment {
+  id: number;
+  body: string;
+  is_internal: boolean;
+  author: number;
+  created_at: string;
+}
+export interface Member {
+  id: number;
+  email: string;
+  role: string;
+}
+export interface Ticket {
+  id: number;
+  title: string;
+  description: string;
+  status: string;
+  priority: string;
+  created_at: string;
+}
+export interface Page<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+const rawBaseQuery = fetchBaseQuery({
+  baseUrl: "/api",
+  prepareHeaders: (headers, { getState }) => {
+    const token = (getState() as RootState).auth.accessToken;
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    return headers;
+  },
+});
+
+// On a 401, try one refresh, then repeat the original request
+const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
+  async (args, api, extra) => {
+    let result = await rawBaseQuery(args, api, extra);
+    if (result.error?.status === 401) {
+      const refresh = (api.getState() as RootState).auth.refreshToken;
+      if (!refresh) {
+        api.dispatch(loggedOut());
+        return result;
+      }
+      const refreshed = await rawBaseQuery(
+        { url: "/auth/refresh/", method: "POST", body: { refresh } },
+        api,
+        extra,
+      );
+      if (refreshed.data) {
+        api.dispatch(tokensRefreshed((refreshed.data as { access: string }).access));
+        result = await rawBaseQuery(args, api, extra);
+      } else {
+        api.dispatch(loggedOut());
+      }
+    }
+    return result;
+  };
+
+export const api = createApi({
+  reducerPath: "api",
+  baseQuery: baseQueryWithReauth,
+  tagTypes: ["Ticket", "Comment"],
+  endpoints: (build) => ({
+    login: build.mutation<Tokens, { email: string; password: string }>({
+      query: (body) => ({ url: "/auth/login/", method: "POST", body }),
+    }),
+    register: build.mutation<unknown, { email: string; password: string; company_name: string }>({
+      query: (body) => ({ url: "/auth/register/", method: "POST", body }),
+    }),
+    me: build.query<Me, void>({ query: () => "/auth/me/" }),
+    tickets: build.query<Page<Ticket>, { orgId: number; page?: number; search?: string }>({
+      query: ({ orgId, ...params }) => ({ url: `/orgs/${orgId}/tickets/`, params }),
+      providesTags: ["Ticket"],
+    }),
+    createTicket: build.mutation<
+      Ticket,
+      { orgId: number; title: string; description: string; priority: string }
+    >({
+      query: ({ orgId, ...body }) => ({ url: `/orgs/${orgId}/tickets/`, method: "POST", body }),
+      invalidatesTags: ["Ticket"],
+    }),
+    ticket: build.query<TicketDetail, { orgId: number; ticketId: number }>({
+      query: ({ orgId, ticketId }) => `/orgs/${orgId}/tickets/${ticketId}/`,
+      providesTags: (_r, _e, { ticketId }) => [{ type: "Ticket", id: ticketId }],
+    }),
+    updateTicket: build.mutation<
+      TicketDetail,
+      { orgId: number; ticketId: number; status?: string; priority?: string; assignee?: number | null }
+    >({
+      query: ({ orgId, ticketId, ...body }) => ({
+        url: `/orgs/${orgId}/tickets/${ticketId}/`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Ticket"], // refreshes the list and every detail
+    }),
+    comments: build.query<Comment[], { orgId: number; ticketId: number }>({
+      query: ({ orgId, ticketId }) => `/orgs/${orgId}/tickets/${ticketId}/comments/`,
+      providesTags: (_r, _e, { ticketId }) => [{ type: "Comment", id: ticketId }],
+    }),
+    addComment: build.mutation<
+      Comment,
+      { orgId: number; ticketId: number; body: string; is_internal: boolean }
+    >({
+      query: ({ orgId, ticketId, ...body }) => ({
+        url: `/orgs/${orgId}/tickets/${ticketId}/comments/`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: (_r, _e, { ticketId }) => [{ type: "Comment", id: ticketId }],
+    }),
+    members: build.query<Member[], number>({
+      query: (orgId) => `/orgs/${orgId}/members/`,
+    }),
+    acceptInvite: build.mutation<
+      { organization: number; role: string },
+      { token: string; password: string }
+    >({
+      query: (body) => ({ url: "/invitations/accept/", method: "POST", body }),
+    }),
+    inviteMember: build.mutation<
+      unknown,
+      { orgId: number; email: string; role: "agent" | "member" }
+    >({
+      query: ({ orgId, ...body }) => ({
+        url: `/orgs/${orgId}/invitations/`,
+        method: "POST",
+        body,
+      }),
+    }),
+  }),
+});
+
+export const {
+  useLoginMutation,
+  useRegisterMutation,
+  useMeQuery,
+  useTicketsQuery,
+  useCreateTicketMutation,
+  useTicketQuery,
+  useUpdateTicketMutation,
+  useCommentsQuery,
+  useAddCommentMutation,
+  useMembersQuery,
+  useAcceptInviteMutation,
+  useInviteMemberMutation,
+} = api;

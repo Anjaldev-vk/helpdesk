@@ -32,7 +32,11 @@ Reducing chunk size from `800` to `400` kept each chunk focused on a single sub-
 - **Stale pending S3 attachments:** Added `tickets.tasks.cleanup_stale_pending_attachments` on an hourly Celery Beat schedule (`3600.0s`) to delete `pending` `Attachment` records (and any orphaned S3 object) older than 24 hours.
 - **Billing & subscriptions:** Plan limits (such as a member cap on the free plan) are not enforced yet, refunds are not handled yet, and the frontend will also need a client-side payment verification step for an instant "success" screen alongside the authoritative webhook.
 - **Realtime notifications & outbox housekeeping:** Staff WebSocket notifications are org-wide rather than scoped by agent team; add `AllowedHostsOriginValidator` before deploying; `OutboxEvent` grows without bound, so add a Celery Beat cleanup task for old published rows; and WebSockets do not replay missed messages while offline, so the React app should refetch after reconnecting.
+- **Frontend auth & workspace UX (`web/`):** Concurrent 401 responses can trigger multiple `/auth/refresh/` calls (needs RTK Query's mutex pattern); the refresh token is currently stored in `localStorage` and should move to an `httpOnly` cookie before production; and there is no organization switcher UI yet.
 
 
 
 
+
+- **Ticket detail & comments (`web/`):** Comments show `"User #n"` instead of display names (add a display-name field to users later); comments are not paginated yet; and the assignee list only works for roles allowed to call the members endpoint.
+- **Live updates & invites (`web/`):** There is no ping/heartbeat, so proxies may drop idle sockets (handle in Phase 7 with Nginx timeouts); add `AllowedHostsOriginValidator` before deployment; removed users keep their socket until it disconnects; and the invite page cannot show who was invited.

@@ -16,6 +16,8 @@ def test_register_login_and_me():
 
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {login.data['access']}")
     me = client.get("/api/auth/me/")
+    assert me.data["id"]
+    assert me.data["organizations"][0]["membership_id"]
     assert me.data["organizations"][0]["role"] == "owner"
 
 

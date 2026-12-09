@@ -182,6 +182,14 @@ ASGI_APPLICATION = "config.asgi.application"
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {"hosts": [os.environ.get("REDIS_CHANNELS_URL", "redis://localhost:6379/2")]},
+        "CONFIG": {
+            "hosts": [{
+                "address": os.environ.get("REDIS_CHANNELS_URL", "redis://localhost:6379/2"),
+                "socket_timeout": 30,  # must stay well above the 5s blocking window
+                "socket_connect_timeout": 10,
+                "socket_keepalive": True,
+                "health_check_interval": 30,
+            }],
+        },
     }
 }

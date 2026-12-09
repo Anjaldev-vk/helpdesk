@@ -21,9 +21,11 @@ class MeView(APIView):
     def get(self, request):
         memberships = request.user.memberships.select_related("organization")
         return Response({
+            "id": request.user.id,
             "email": request.user.email,
             "organizations": [
-                {"id": m.organization_id, "name": m.organization.name, "role": m.role}
+                {"id": m.organization_id, "membership_id": m.id,
+                 "name": m.organization.name, "role": m.role}
                 for m in memberships
             ],
         })
