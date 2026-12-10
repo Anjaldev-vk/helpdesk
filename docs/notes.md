@@ -40,3 +40,4 @@ Reducing chunk size from `800` to `400` kept each chunk focused on a single sub-
 
 - **Ticket detail & comments (`web/`):** Comments show `"User #n"` instead of display names (add a display-name field to users later); comments are not paginated yet; and the assignee list only works for roles allowed to call the members endpoint.
 - **Live updates & invites (`web/`):** There is no ping/heartbeat, so proxies may drop idle sockets (handle in Phase 7 with Nginx timeouts); add `AllowedHostsOriginValidator` before deployment; removed users keep their socket until it disconnects; and the invite page cannot show who was invited.
+- **Ticket filters & frontend tests (`web/`):** If the last ticket on a page disappears, the API returns 404 for the old page number (handle later by resetting to page 1); the real login flow isn't tested in Vitest yet (needs MSW to mock at the network layer); and ticket filters live only in memory.

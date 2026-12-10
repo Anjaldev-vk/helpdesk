@@ -4,6 +4,11 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, useCreateTicketMutation, useMeQuery, useTicketsQuery } from "../api";
 import { loggedOut } from "../features/auth/authSlice";
 import { useAppDispatch } from "../hooks";
+import { useTicketFilters } from "../stores/ticketFilters";
+import { useDebouncedValue } from "../useDebouncedValue";
+
+const STATUSES = ["open", "in_progress", "resolved", "closed"];
+const PRIORITIES = ["low", "medium", "high"];
 
 export default function TicketsPage() {
   const dispatch = useAppDispatch();
@@ -11,18 +16,30 @@ export default function TicketsPage() {
   const { data: me, isLoading: meLoading } = useMeQuery();
   const org = me?.organizations[0];
 
+  const { search, status, priority, setSearch, setStatus, setPriority, reset } =
+    useTicketFilters();
+  const debouncedSearch = useDebouncedValue(search);
   const [page, setPage] = useState(1);
+
   const { data, isFetching } = useTicketsQuery(
-    { orgId: org?.id ?? 0, page },
+    {
+      orgId: org?.id ?? 0,
+      page,
+      search: debouncedSearch.trim() || undefined,
+      status: status || undefined,
+      priority: priority || undefined,
+    },
     { skip: !org },
   );
   const [createTicket, { isLoading: creating }] = useCreateTicketMutation();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const hasFilters = Boolean(search || status || priority);
 
   function logout() {
     dispatch(loggedOut());
     dispatch(api.util.resetApiState()); // never leave one user's data cached for the next
+    reset(); // or one user's filters
     navigate("/login");
   }
 
@@ -32,6 +49,7 @@ export default function TicketsPage() {
     await createTicket({ orgId: org.id, title, description, priority: "medium" }).unwrap();
     setTitle("");
     setDescription("");
+    reset();
     setPage(1);
   }
 
@@ -43,7 +61,8 @@ export default function TicketsPage() {
       <header style={{ display: "flex", justifyContent: "space-between" }}>
         <h1>{org.name} tickets</h1>
         <div>
-          {me?.email} ({org.role}) <Link to="/team">Team</Link> <button onClick={logout}>Log out</button>
+          {me?.email} ({org.role}) <Link to="/team">Team</Link>{" "}
+          <button onClick={logout}>Log out</button>
         </div>
       </header>
 
@@ -54,6 +73,23 @@ export default function TicketsPage() {
         <button disabled={creating}>New ticket</button>
       </form>
 
+      <p>
+        <input
+          placeholder="Search tickets"
+          value={search}
+          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+        />{" "}
+        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+          <option value="">Any status</option>
+          {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>{" "}
+        <select value={priority} onChange={(e) => { setPriority(e.target.value); setPage(1); }}>
+          <option value="">Any priority</option>
+          {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>{" "}
+        <button onClick={() => { reset(); setPage(1); }} disabled={!hasFilters}>Clear</button>
+      </p>
+
       <ul>
         {data?.results.map((t) => (
           <li key={t.id}>
@@ -61,7 +97,9 @@ export default function TicketsPage() {
           </li>
         ))}
       </ul>
-      {data?.results.length === 0 && <p>No tickets yet.</p>}
+      {data?.results.length === 0 && (
+        <p>{hasFilters ? "No tickets match these filters." : "No tickets yet."}</p>
+      )}
 
       <button disabled={!data?.previous || isFetching} onClick={() => setPage(page - 1)}>Previous</button>
       <button disabled={!data?.next || isFetching} onClick={() => setPage(page + 1)}>Next</button>

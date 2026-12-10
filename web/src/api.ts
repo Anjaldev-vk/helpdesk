@@ -99,7 +99,10 @@ export const api = createApi({
       query: (body) => ({ url: "/auth/register/", method: "POST", body }),
     }),
     me: build.query<Me, void>({ query: () => "/auth/me/" }),
-    tickets: build.query<Page<Ticket>, { orgId: number; page?: number; search?: string }>({
+    tickets: build.query<
+      Page<Ticket>,
+      { orgId: number; page?: number; search?: string; status?: string; priority?: string }
+    >({
       query: ({ orgId, ...params }) => ({ url: `/orgs/${orgId}/tickets/`, params }),
       providesTags: ["Ticket"],
     }),
