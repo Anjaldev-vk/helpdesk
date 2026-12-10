@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agent import build_graph
 from app.auth import get_membership
 from app.db import get_session
-from app.llm import Answer, get_llm
+from app.llm import get_llm
 from app.routers.search import retrieve
 
 router = APIRouter(tags=["rag"])
@@ -42,8 +42,8 @@ async def ask(
                 ("human", f"Sources:\n{context}\n\nQuestion: {body.question}"),
             ]
         )
-    except Exception:
-        raise HTTPException(502, "The AI model is unavailable")
+    except Exception as error:
+        raise HTTPException(502, "The AI model is unavailable") from error
     sources = sorted({
         rows[n - 1].filename
         for n in result.source_numbers
@@ -69,8 +69,8 @@ async def analyze_ticket(
             "title": body.title,
             "description": body.description,
         })
-    except Exception:
-        raise HTTPException(502, "The AI model is unavailable")
+    except Exception as error:
+        raise HTTPException(502, "The AI model is unavailable") from error
     return {
         "category": state["category"],
         "priority": state["priority"],

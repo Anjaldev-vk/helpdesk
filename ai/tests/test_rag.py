@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.auth import get_membership
 from app.db import get_session
+from app.llm import Answer
 from app.main import app
 from app.routers import rag
 
@@ -23,7 +24,7 @@ def test_ask(monkeypatch, found, numbers, expected):
 
     class FakeLLM:
         async def ainvoke(self, messages):
-            return rag.Answer(found=found, answer="Restart it.", source_numbers=numbers)
+            return Answer(found=found, answer="Restart it.", source_numbers=numbers)
 
     monkeypatch.setattr(rag, "retrieve", fake_retrieve)
     monkeypatch.setattr(rag, "get_llm", lambda: FakeLLM())

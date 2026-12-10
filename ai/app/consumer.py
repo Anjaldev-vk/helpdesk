@@ -3,7 +3,7 @@ import json
 import logging
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
 
@@ -37,7 +37,7 @@ def envelope(topic: str, caused_by: str, data: dict) -> dict:
         "event_id": str(uuid.uuid4()),
         "type": topic,
         "caused_by": caused_by,
-        "occurred_at": datetime.now(timezone.utc).isoformat(),
+        "occurred_at": datetime.now(UTC).isoformat(),
         "data": data,
     }
 

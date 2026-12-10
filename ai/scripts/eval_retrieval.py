@@ -6,8 +6,8 @@ SERVICE_DIR = Path(__file__).resolve().parent.parent
 if str(SERVICE_DIR) not in sys.path:
     sys.path.insert(0, str(SERVICE_DIR))
 
-from app.db import SessionLocal, engine
-from app.routers.search import retrieve
+from app.db import SessionLocal, engine  # noqa: E402
+from app.routers.search import retrieve  # noqa: E402
 
 ORG_ID = 1
 CASES = [

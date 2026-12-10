@@ -19,8 +19,8 @@ def get_current_user_id(
             algorithms=["RS256"],
             options={"require": ["exp"]},
         )
-    except jwt.InvalidTokenError:
-        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    except jwt.InvalidTokenError as error:
+        raise HTTPException(status_code=401, detail="Invalid or expired token") from error
     if payload.get("token_type") != "access":
         raise HTTPException(status_code=401, detail="Access token required")
     return int(payload["user_id"])
@@ -37,8 +37,8 @@ def get_membership(
             headers={"Authorization": f"Bearer {credentials.credentials}"},
             timeout=5,
         )
-    except httpx.HTTPError:
-        raise HTTPException(status_code=503, detail="Could not check access")
+    except httpx.HTTPError as error:
+        raise HTTPException(status_code=503, detail="Could not check access") from error
 
     if response.status_code in (401, 403):
         raise HTTPException(status_code=401, detail="Invalid or expired token")

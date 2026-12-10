@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
@@ -8,7 +9,6 @@ from rest_framework import serializers
 from accounts.models import User
 
 from .models import Invitation, Membership
-from django.core.exceptions import ValidationError as DjangoValidationError
 
 
 class MemberSerializer(serializers.ModelSerializer):
@@ -70,7 +70,7 @@ class AcceptInvitationSerializer(serializers.Serializer):
             try:
                 validate_password(data["password"])
             except DjangoValidationError as error:
-                raise serializers.ValidationError({"password": error.messages})
+                raise serializers.ValidationError({"password": error.messages}) from error
             user = User.objects.create_user(email=email, password=data["password"])
         elif not user.check_password(data["password"]):
             raise serializers.ValidationError({"password": "Wrong password."})

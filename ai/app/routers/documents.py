@@ -39,8 +39,8 @@ async def upload(
         raise HTTPException(413, "File is too large")
     try:
         content = data.decode("utf-8")
-    except UnicodeDecodeError:
-        raise HTTPException(400, "File must be UTF-8 text")
+    except UnicodeDecodeError as error:
+        raise HTTPException(400, "File must be UTF-8 text") from error
 
     pieces = chunk_text(content)
     if not pieces:
@@ -58,7 +58,7 @@ async def upload(
     await session.flush()  # gives us document.id
     session.add_all([
         Chunk(document_id=document.id, org_id=member["org_id"], text=t, embedding=v)
-        for t, v in zip(pieces, vectors)
+        for t, v in zip(pieces, vectors, strict=True)
     ])
     await session.commit()
     await session.refresh(document)

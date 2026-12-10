@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: core
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: core_db
+          POSTGRES_USER: core_user
+          POSTGRES_PASSWORD: ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U core_user -d core_db"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DJANGO_SECRET_KEY: ci-only-not-a-secret
+      POSTGRES_PASSWORD: ci-password
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      JWT_KEYS_DIR: ${{ github.workspace }}/keys
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v8.1.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: core/uv.lock
+      - run: uv sync --frozen
+      - name: Generate throwaway JWT keys
+        run: uv run python ../scripts/generate_keys.py
+      - run: uv run ruff check .
+      - run: uv run python manage.py check
+      - run: uv run python manage.py makemigrations --check --dry-run
+      - run: uv run pytest -v
+
+  ai:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17-trixie
+        env:
+          POSTGRES_DB: ai_db
+          POSTGRES_USER: ai_user
+          POSTGRES_PASSWORD: ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ai_user -d ai_db"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      AI_DATABASE_URL: postgresql+asyncpg://ai_user:ci-password@localhost:5432/ai_db
+      PGPASSWORD: ci-password
+      JWT_KEYS_DIR: ${{ github.workspace }}/keys
+      CORE_URL: http://localhost:8000
+      GEMINI_MODEL: ci-placeholder
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v8.1.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: ai/uv.lock
+      - run: uv sync --frozen
+      - name: Generate throwaway JWT keys
+        run: uv run python ../scripts/generate_keys.py
+      - name: Enable pgvector
+        run: psql -h localhost -U ai_user -d ai_db -c "CREATE EXTENSION IF NOT EXISTS vector;"
+      - run: uv run ruff check .
+      - run: uv run mypy app
+      - run: uv run alembic upgrade head
+      - name: Models and migrations must agree
+        run: uv run alembic check
+      - run: uv run pytest -v
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  images:
+    runs-on: ubuntu-latest
+    needs: [core, ai, web]
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t helpdesk-core ./core
+      - run: docker build -t helpdesk-ai ./ai
+      - run: docker build -t helpdesk-web ./web

@@ -15,9 +15,9 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from events.outbox import record_event
 from organizations.models import Membership
 from organizations.permissions import IsOrgMember, IsOrgOwner
-from events.outbox import record_event
 
 from . import storage
 from .filters import TicketFilter
@@ -31,7 +31,6 @@ from .serializers import (
     TicketSerializer,
     TicketUpdateSerializer,
 )
-
 
 RESPONSE_TIME = {
     "high": timedelta(hours=4),
@@ -149,7 +148,8 @@ class CommentListCreateView(TicketAccessMixin, generics.ListCreateAPIView):
         if is_member and serializer.validated_data.get("is_internal"):
             raise PermissionDenied("Members cannot write internal notes.")
         comment = serializer.save(ticket=ticket, author=self.request.user)
-        creator = None if comment.is_internal else ticket.created_by_id  # internal notes: staff only
+        # Internal notes notify staff only
+        creator = None if comment.is_internal else ticket.created_by_id
         transaction.on_commit(
             lambda: notify(ticket.organization_id, ticket.id, "comment", user_id=creator)
         )

@@ -33,7 +33,7 @@ class Command(BaseCommand):
                 try:
                     apply_ticket_analyzed(json.loads(message.value()))
                 except (ValueError, KeyError, TypeError) as error:
-                    # A bad message can never succeed, so skip it. A real system would dead-letter it.
+                    # A bad message can never succeed, so skip it (real system would dead-letter).
                     logger.error("Skipping bad message at offset %s: %s", message.offset(), error)
                 # Unexpected errors (like the database being down) crash the process
                 # before this line, so the message is retried on restart

@@ -81,7 +81,9 @@ def test_wrong_amount_does_not_activate(payment):
 
 @pytest.mark.django_db
 def test_owner_can_create_order(monkeypatch):
-    monkeypatch.setattr(gateway, "create_order", lambda amount, receipt, notes: {"id": "order_fake_1"})
+    monkeypatch.setattr(
+        gateway, "create_order", lambda amount, receipt, notes: {"id": "order_fake_1"}
+    )
     org = Organization.objects.create(name="A", slug="a")
     owner = User.objects.create_user(email="owner@test.com", password="x")
     Membership.objects.create(user=owner, organization=org, role="owner")
@@ -98,7 +100,9 @@ def test_owner_can_create_order(monkeypatch):
 @pytest.mark.django_db
 @pytest.mark.parametrize("role", ["member", "agent"])
 def test_member_and_agent_cannot_create_order(monkeypatch, role):
-    monkeypatch.setattr(gateway, "create_order", lambda amount, receipt, notes: {"id": "order_fake_2"})
+    monkeypatch.setattr(
+        gateway, "create_order", lambda amount, receipt, notes: {"id": "order_fake_2"}
+    )
     org = Organization.objects.create(name="A", slug="a")
     user = User.objects.create_user(email=f"{role}@test.com", password="x")
     Membership.objects.create(user=user, organization=org, role=role)
@@ -112,7 +116,9 @@ def test_member_and_agent_cannot_create_order(monkeypatch, role):
 
 @pytest.mark.django_db
 def test_client_sent_amount_is_ignored(monkeypatch):
-    monkeypatch.setattr(gateway, "create_order", lambda amount, receipt, notes: {"id": "order_fake_3"})
+    monkeypatch.setattr(
+        gateway, "create_order", lambda amount, receipt, notes: {"id": "order_fake_3"}
+    )
     org = Organization.objects.create(name="A", slug="a")
     owner = User.objects.create_user(email="owner2@test.com", password="x")
     Membership.objects.create(user=owner, organization=org, role="owner")
