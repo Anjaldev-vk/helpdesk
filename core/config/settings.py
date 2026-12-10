@@ -1,18 +1,23 @@
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR.parent / ".env")
 
-
-SECRET_KEY = 'django-insecure-8@+j0n9r+q9i+1#y#(r(t0(hq_tu*ms3omw@63j=niaync57ft'
-
-
-DEBUG = True
-
-ALLOWED_HOSTS = []
+DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("Set DJANGO_SECRET_KEY")
+    SECRET_KEY = "dev-only-insecure-key"
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+    if h.strip()
+]
 
 
 # Application definition
@@ -75,8 +80,8 @@ DATABASES = {
         "NAME": "core_db",
         "USER": "core_user",
         "PASSWORD": os.environ["POSTGRES_PASSWORD"],
-        "HOST": "localhost",
-        "PORT": "5433"
+        "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
+        "PORT": os.environ.get("POSTGRES_PORT", "5433"),
     }
 }
 
@@ -135,9 +140,10 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
     "DEFAULT_THROTTLE_RATES": {"auth": "10/min", "invite_accept": "10/min"},
+    "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
 }
 
-KEYS_DIR = BASE_DIR.parent / "keys"
+KEYS_DIR = Path(os.environ.get("JWT_KEYS_DIR", BASE_DIR.parent / "keys"))
 
 SIMPLE_JWT = {
     "ALGORITHM": "RS256",
@@ -147,7 +153,7 @@ SIMPLE_JWT = {
 
 CELERY_BROKER_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
 DEFAULT_FROM_EMAIL = "DeskPilot <no-reply@deskpilot.local>"
-FRONTEND_URL = "http://localhost:5173"
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173")
 CELERY_BEAT_SCHEDULE = {
     "flag-overdue-tickets": {
         "task": "tickets.tasks.flag_overdue_tickets",

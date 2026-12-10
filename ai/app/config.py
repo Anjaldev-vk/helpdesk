@@ -10,4 +10,8 @@ load_dotenv(ROOT_DIR / ".env")
 
 DATABASE_URL = os.environ["AI_DATABASE_URL"]
 CORE_URL = os.getenv("CORE_URL", "http://127.0.0.1:8000")
-PUBLIC_KEY_PATH = ROOT_DIR / "keys" / "jwt_public.pem"
+PUBLIC_KEY_PATH = (
+    Path(os.environ["JWT_KEYS_DIR"]) / "jwt_public.pem"
+    if "JWT_KEYS_DIR" in os.environ
+    else ROOT_DIR / "keys" / "jwt_public.pem"
+)
