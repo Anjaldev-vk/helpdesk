@@ -1,5 +1,6 @@
 # Secrets
 .env
+.env.k8s
 keys/
 
 # Python
