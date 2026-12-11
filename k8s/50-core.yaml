@@ -1,0 +1,219 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: core
+  namespace: deskpilot
+spec:
+  selector:
+    app: core
+  ports:
+    - port: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: core
+  namespace: deskpilot
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: core
+  template:
+    metadata:
+      labels:
+        app: core
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: core
+          image: helpdesk-core:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: app-secrets, key: POSTGRES_PASSWORD}}
+            - name: DJANGO_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: app-secrets, key: DJANGO_SECRET_KEY}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
+          readinessProbe:
+            httpGet:
+              path: /api/health/
+              port: 8000
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/health/
+              port: 8000
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - name: jwt
+              mountPath: /keys
+              readOnly: true
+      volumes:
+        - name: jwt
+          secret:
+            secretName: jwt-keys
+            defaultMode: 0440
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: deskpilot
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: worker
+          image: helpdesk-core:dev
+          imagePullPolicy: IfNotPresent
+          command: ["celery", "-A", "config", "worker", "-l", "info", "--concurrency=2"]
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: app-secrets, key: POSTGRES_PASSWORD}}
+            - name: DJANGO_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: app-secrets, key: DJANGO_SECRET_KEY}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - name: jwt
+              mountPath: /keys
+              readOnly: true
+      volumes:
+        - name: jwt
+          secret:
+            secretName: jwt-keys
+            defaultMode: 0440
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: beat
+  namespace: deskpilot
+spec:
+  replicas: 1 # never more than one, or every scheduled task runs twice
+  strategy:
+    type: Recreate # stop the old pod before starting the new one
+  selector:
+    matchLabels:
+      app: beat
+  template:
+    metadata:
+      labels:
+        app: beat
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: beat
+          image: helpdesk-core:dev
+          imagePullPolicy: IfNotPresent
+          command: ["celery", "-A", "config", "beat", "-l", "info", "--schedule", "/tmp/celerybeat-schedule"]
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: app-secrets, key: POSTGRES_PASSWORD}}
+            - name: DJANGO_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: app-secrets, key: DJANGO_SECRET_KEY}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - name: jwt
+              mountPath: /keys
+              readOnly: true
+      volumes:
+        - name: jwt
+          secret:
+            secretName: jwt-keys
+            defaultMode: 0440
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analysis-consumer
+  namespace: deskpilot
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: analysis-consumer
+  template:
+    metadata:
+      labels:
+        app: analysis-consumer
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: consumer
+          image: helpdesk-core:dev
+          imagePullPolicy: IfNotPresent
+          command: ["python", "manage.py", "consume_analyses"]
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: app-secrets, key: POSTGRES_PASSWORD}}
+            - name: DJANGO_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: app-secrets, key: DJANGO_SECRET_KEY}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
+          resources:
+            requests: {cpu: 50m, memory: 192Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - name: jwt
+              mountPath: /keys
+              readOnly: true
+      volumes:
+        - name: jwt
+          secret:
+            secretName: jwt-keys
+            defaultMode: 0440

@@ -60,6 +60,8 @@ spec:
               value: "0"
             - name: KAFKA_HEAP_OPTS
               value: -Xms512m -Xmx512m
+            - name: KAFKA_LOG_DIRS
+              value: /var/lib/kafka/data
           readinessProbe:
             tcpSocket:
               port: 9092

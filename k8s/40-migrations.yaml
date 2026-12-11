@@ -1,0 +1,62 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: deskpilot
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: migrate
+          image: helpdesk-core:dev
+          imagePullPolicy: IfNotPresent
+          command: ["python", "manage.py", "migrate", "--noinput"]
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: app-secrets, key: POSTGRES_PASSWORD}}
+            - name: DJANGO_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: app-secrets, key: DJANGO_SECRET_KEY}}
+          volumeMounts:
+            - name: jwt
+              mountPath: /keys
+              readOnly: true
+      volumes:
+        - name: jwt
+          secret:
+            secretName: jwt-keys
+            defaultMode: 0440
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ai-migrate
+  namespace: deskpilot
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: migrate
+          image: helpdesk-ai:dev
+          imagePullPolicy: IfNotPresent
+          command: ["alembic", "upgrade", "head"]
+          env:
+            - name: AI_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: app-secrets, key: AI_DB_PASSWORD}}
+            - name: AI_DATABASE_URL
+              value: postgresql+asyncpg://ai_user:$(AI_DB_PASSWORD)@db:5432/ai_db
