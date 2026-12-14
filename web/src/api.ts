@@ -53,43 +53,46 @@ export interface Page<T> {
   results: T[];
 }
 
-const rawBaseQuery = fetchBaseQuery({
-  baseUrl: "/api",
-  prepareHeaders: (headers, { getState }) => {
-    const token = (getState() as RootState).auth.accessToken;
-    if (token) headers.set("Authorization", `Bearer ${token}`);
-    return headers;
-  },
-});
+const prepareHeaders = (headers: Headers, { getState }: { getState: () => unknown }) => {
+  const token = (getState() as RootState).auth.accessToken;
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  return headers;
+};
 
-// On a 401, try one refresh, then repeat the original request
-const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
-  async (args, api, extra) => {
-    let result = await rawBaseQuery(args, api, extra);
+// The refresh endpoint always lives under /api, whichever service is being called
+const refreshQuery = fetchBaseQuery({ baseUrl: "/api" });
+
+export function withReauth(
+  baseUrl: string,
+): BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> {
+  const raw = fetchBaseQuery({ baseUrl, prepareHeaders });
+  return async (args, api, extra) => {
+    let result = await raw(args, api, extra);
     if (result.error?.status === 401) {
       const refresh = (api.getState() as RootState).auth.refreshToken;
       if (!refresh) {
         api.dispatch(loggedOut());
         return result;
       }
-      const refreshed = await rawBaseQuery(
+      const refreshed = await refreshQuery(
         { url: "/auth/refresh/", method: "POST", body: { refresh } },
         api,
         extra,
       );
       if (refreshed.data) {
         api.dispatch(tokensRefreshed((refreshed.data as { access: string }).access));
-        result = await rawBaseQuery(args, api, extra);
+        result = await raw(args, api, extra);
       } else {
         api.dispatch(loggedOut());
       }
     }
     return result;
   };
+}
 
 export const api = createApi({
   reducerPath: "api",
-  baseQuery: baseQueryWithReauth,
+  baseQuery: withReauth("/api"),
   tagTypes: ["Ticket", "Comment"],
   endpoints: (build) => ({
     login: build.mutation<Tokens, { email: string; password: string }>({

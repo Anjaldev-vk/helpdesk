@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
+import { aiApi } from "../aiApi";
 import { api, useCreateTicketMutation, useMeQuery, useTicketsQuery } from "../api";
 import { loggedOut } from "../features/auth/authSlice";
 import { useAppDispatch } from "../hooks";
@@ -39,6 +40,7 @@ export default function TicketsPage() {
   function logout() {
     dispatch(loggedOut());
     dispatch(api.util.resetApiState()); // never leave one user's data cached for the next
+    dispatch(aiApi.util.resetApiState());
     reset(); // or one user's filters
     navigate("/login");
   }
@@ -62,6 +64,7 @@ export default function TicketsPage() {
         <h1>{org.name} tickets</h1>
         <div>
           {me?.email} ({org.role}) <Link to="/team">Team</Link>{" "}
+          <Link to="/documents">Documents</Link> <Link to="/ask">Ask</Link>{" "}
           <button onClick={logout}>Log out</button>
         </div>
       </header>

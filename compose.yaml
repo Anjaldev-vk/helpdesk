@@ -235,6 +235,8 @@ services:
     depends_on:
       core:
         condition: service_healthy
+      ai:
+        condition: service_healthy
 
 volumes:
   pgdata:

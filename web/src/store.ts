@@ -1,11 +1,16 @@
 import { configureStore } from "@reduxjs/toolkit";
 
+import { aiApi } from "./aiApi";
 import { api } from "./api";
 import authReducer, { REFRESH_KEY } from "./features/auth/authSlice";
 
 export const store = configureStore({
-  reducer: { auth: authReducer, [api.reducerPath]: api.reducer },
-  middleware: (getDefault) => getDefault().concat(api.middleware),
+  reducer: {
+    auth: authReducer,
+    [api.reducerPath]: api.reducer,
+    [aiApi.reducerPath]: aiApi.reducer,
+  },
+  middleware: (getDefault) => getDefault().concat(api.middleware, aiApi.middleware),
 });
 
 // Persist the refresh token outside the reducers

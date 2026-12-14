@@ -76,3 +76,22 @@ async def list_documents(
         .order_by(Document.id.desc())
     )
     return result.all()
+
+
+@router.delete("/{document_id}", status_code=204)
+async def delete_document(
+    document_id: int,
+    member: dict = Depends(get_membership),
+    session: AsyncSession = Depends(get_session),
+):
+    if member["role"] == "member":
+        raise HTTPException(403, "Only agents and owners can delete documents")
+    document = await session.scalar(
+        select(Document).where(
+            Document.id == document_id, Document.org_id == member["org_id"]
+        )
+    )
+    if document is None:
+        raise HTTPException(404, "Document not found")
+    await session.delete(document)  # the database cascades to the chunks
+    await session.commit()
