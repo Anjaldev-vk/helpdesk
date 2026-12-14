@@ -14,4 +14,6 @@ WORKDIR /app
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
 COPY --chown=app:app . .
 USER app
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
 CMD ["daphne", "-b", "0.0.0.0", "-p", "8000", "config.asgi:application"]
