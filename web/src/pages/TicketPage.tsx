@@ -6,6 +6,7 @@ import {
   useCommentsQuery,
   useMeQuery,
   useMembersQuery,
+  useTeamsQuery,
   useTicketQuery,
   useUpdateTicketMutation,
 } from "../api";
@@ -30,6 +31,7 @@ export default function TicketPage() {
   const { data: ticket, error, isLoading } = useTicketQuery({ orgId, ticketId }, { skip });
   const { data: comments } = useCommentsQuery({ orgId, ticketId }, { skip });
   const { data: members } = useMembersQuery(orgId, { skip: skip || !isStaff });
+  const { data: teams } = useTeamsQuery(orgId, { skip });
   const [addComment, { isLoading: sending, error: commentError }] = useAddCommentMutation();
   const [updateTicket, { error: updateError }] = useUpdateTicketMutation();
 
@@ -53,7 +55,12 @@ export default function TicketPage() {
     }
   }
 
-  const change = (patch: { status?: string; priority?: string; assignee?: number | null }) =>
+  const change = (patch: {
+    status?: string;
+    priority?: string;
+    assignee?: number | null;
+    team?: number | null;
+  }) =>
     updateTicket({ orgId, ticketId, ...patch });
 
   const staffMembers = (members ?? []).filter((m) => m.role !== "member");
@@ -98,6 +105,19 @@ export default function TicketPage() {
                 ))}
               </select>
             </label>
+          </p>
+          <p>
+            <label>
+              Team{" "}
+              <select
+                value={ticket.team ?? ""}
+                onChange={(e) => change({ team: e.target.value ? Number(e.target.value) : null })}
+              >
+                <option value="">No team</option>
+                {teams?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </label>{" "}
+            <small>Moving a ticket to a team you are not in removes it from your list.</small>
           </p>
           {updateError && <p role="alert">{errorText(updateError)}</p>}
         </section>

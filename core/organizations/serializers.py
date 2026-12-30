@@ -8,7 +8,7 @@ from rest_framework import serializers
 
 from accounts.models import User
 
-from .models import Invitation, Membership
+from .models import Invitation, Membership, Team
 
 
 class MemberSerializer(serializers.ModelSerializer):
@@ -84,3 +84,49 @@ class AcceptInvitationSerializer(serializers.Serializer):
 
     def to_representation(self, membership):
         return {"organization": membership.organization_id, "role": membership.role}
+
+
+class TeamSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Team
+        fields = ["id", "name"]
+
+    def validate_name(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Name is required.")
+        org_id = self.context["view"].kwargs["org_id"]
+        clash = Team.objects.filter(organization_id=org_id, name__iexact=value)
+        if self.instance:
+            clash = clash.exclude(pk=self.instance.pk)
+        if clash.exists():
+            raise serializers.ValidationError("A team with this name already exists.")
+        return value
+
+
+class TeamStaffSerializer(TeamSerializer):
+    members = serializers.SerializerMethodField()
+
+    class Meta(TeamSerializer.Meta):
+        fields = ["id", "name", "members"]
+
+    def get_members(self, team):
+        return sorted(m.id for m in team.members.all())  # uses the prefetch, no extra queries
+
+
+class TeamMembersSerializer(serializers.Serializer):
+    membership_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), max_length=100
+    )
+
+    def validate_membership_ids(self, ids):
+        found = list(
+            Membership.objects.filter(
+                organization_id=self.context["org_id"],
+                id__in=set(ids),
+                role__in=[Membership.Role.OWNER, Membership.Role.AGENT],
+            )
+        )
+        if len(found) != len(set(ids)):
+            raise serializers.ValidationError("Choose owners or agents of this organization.")
+        return found

@@ -38,6 +38,11 @@ export interface Member {
   email: string;
   role: string;
 }
+export interface Team {
+  id: number;
+  name: string;
+  members?: number[]; // staff only
+}
 export interface Ticket {
   id: number;
   title: string;
@@ -93,7 +98,7 @@ export function withReauth(
 export const api = createApi({
   reducerPath: "api",
   baseQuery: withReauth("/api"),
-  tagTypes: ["Ticket", "Comment"],
+  tagTypes: ["Ticket", "Comment", "Team"],
   endpoints: (build) => ({
     login: build.mutation<Tokens, { email: string; password: string }>({
       query: (body) => ({ url: "/auth/login/", method: "POST", body }),
@@ -111,7 +116,7 @@ export const api = createApi({
     }),
     createTicket: build.mutation<
       Ticket,
-      { orgId: number; title: string; description: string; priority: string }
+      { orgId: number; title: string; description: string; priority: string; team?: number }
     >({
       query: ({ orgId, ...body }) => ({ url: `/orgs/${orgId}/tickets/`, method: "POST", body }),
       invalidatesTags: ["Ticket"],
@@ -122,7 +127,14 @@ export const api = createApi({
     }),
     updateTicket: build.mutation<
       TicketDetail,
-      { orgId: number; ticketId: number; status?: string; priority?: string; assignee?: number | null }
+      {
+        orgId: number;
+        ticketId: number;
+        status?: string;
+        priority?: string;
+        assignee?: number | null;
+        team?: number | null;
+      }
     >({
       query: ({ orgId, ticketId, ...body }) => ({
         url: `/orgs/${orgId}/tickets/${ticketId}/`,
@@ -148,6 +160,26 @@ export const api = createApi({
     }),
     members: build.query<Member[], number>({
       query: (orgId) => `/orgs/${orgId}/members/`,
+    }),
+    teams: build.query<Team[], number>({
+      query: (orgId) => `/orgs/${orgId}/teams/`,
+      providesTags: ["Team"],
+    }),
+    createTeam: build.mutation<Team, { orgId: number; name: string }>({
+      query: ({ orgId, ...body }) => ({ url: `/orgs/${orgId}/teams/`, method: "POST", body }),
+      invalidatesTags: ["Team"],
+    }),
+    deleteTeam: build.mutation<void, { orgId: number; teamId: number }>({
+      query: ({ orgId, teamId }) => ({ url: `/orgs/${orgId}/teams/${teamId}/`, method: "DELETE" }),
+      invalidatesTags: ["Team", "Ticket"],
+    }),
+    setTeamMembers: build.mutation<Team, { orgId: number; teamId: number; membershipIds: number[] }>({
+      query: ({ orgId, teamId, membershipIds }) => ({
+        url: `/orgs/${orgId}/teams/${teamId}/members/`,
+        method: "PUT",
+        body: { membership_ids: membershipIds },
+      }),
+      invalidatesTags: ["Team", "Ticket"],
     }),
     acceptInvite: build.mutation<
       { organization: number; role: string },
@@ -179,6 +211,10 @@ export const {
   useCommentsQuery,
   useAddCommentMutation,
   useMembersQuery,
+  useTeamsQuery,
+  useCreateTeamMutation,
+  useDeleteTeamMutation,
+  useSetTeamMembersMutation,
   useAcceptInviteMutation,
   useInviteMemberMutation,
 } = api;

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { aiApi } from "../aiApi";
-import { api, useCreateTicketMutation, useMeQuery, useTicketsQuery } from "../api";
+import { api, useCreateTicketMutation, useMeQuery, useTeamsQuery, useTicketsQuery } from "../api";
 import { loggedOut } from "../features/auth/authSlice";
 import { useAppDispatch } from "../hooks";
 import { useTicketFilters } from "../stores/ticketFilters";
@@ -33,6 +33,8 @@ export default function TicketsPage() {
     { skip: !org },
   );
   const [createTicket, { isLoading: creating }] = useCreateTicketMutation();
+  const { data: teams } = useTeamsQuery(org?.id ?? 0, { skip: !org });
+  const [teamId, setTeamId] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const hasFilters = Boolean(search || status || priority);
@@ -48,7 +50,14 @@ export default function TicketsPage() {
   async function onCreate(event: FormEvent) {
     event.preventDefault();
     if (!org) return;
-    await createTicket({ orgId: org.id, title, description, priority: "medium" }).unwrap();
+    await createTicket({
+      orgId: org.id,
+      title,
+      description,
+      priority: "medium",
+      team: teamId ? Number(teamId) : undefined,
+    }).unwrap();
+    setTeamId("");
     setTitle("");
     setDescription("");
     reset();
@@ -73,6 +82,12 @@ export default function TicketsPage() {
         <p><input placeholder="Title" value={title} required onChange={(e) => setTitle(e.target.value)} /></p>
         <p><textarea placeholder="Describe the problem" value={description} required
           onChange={(e) => setDescription(e.target.value)} /></p>
+        <p>
+          <select value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+            <option value="">No team (any agent can pick it up)</option>
+            {teams?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        </p>
         <button disabled={creating}>New ticket</button>
       </form>
 

@@ -37,7 +37,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: core
-          image: helpdesk-core:v2
+          image: helpdesk-core:v3
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000

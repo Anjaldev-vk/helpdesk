@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
 import { useInviteMemberMutation, useMeQuery, useMembersQuery } from "../api";
+import TeamsSection from "../components/TeamsSection";
 import { errorText } from "../errors";
 
 export default function TeamPage() {
@@ -32,6 +33,8 @@ export default function TeamPage() {
       <ul>
         {members?.map((m) => <li key={m.id}>{m.email} - {m.role}</li>)}
       </ul>
+
+      <TeamsSection orgId={org.id} isOwner={org.role === "owner"} members={members ?? []} />
 
       {org.role === "owner" && (
         <form onSubmit={onInvite}>
