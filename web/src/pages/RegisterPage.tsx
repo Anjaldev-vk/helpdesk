@@ -1,16 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 import { useLoginMutation, useRegisterMutation } from "../api";
-import { loggedIn } from "../features/auth/authSlice";
-import { useAppDispatch } from "../hooks";
+import GoogleAuthButton from "../components/GoogleAuthButton";
+import { useCompleteAuth } from "../features/auth/useCompleteAuth";
 
 export default function RegisterPage() {
   const [form, setForm] = useState({ email: "", password: "", company_name: "" });
   const [register, { isLoading, error }] = useRegisterMutation();
   const [login] = useLoginMutation();
-  const dispatch = useAppDispatch();
-  const navigate = useNavigate();
+  const completeAuth = useCompleteAuth();
 
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm({ ...form, [key]: e.target.value });
@@ -20,8 +19,7 @@ export default function RegisterPage() {
     try {
       await register(form).unwrap();
       const tokens = await login({ email: form.email, password: form.password }).unwrap();
-      dispatch(loggedIn(tokens));
-      navigate("/tickets");
+      completeAuth(tokens);
     } catch {
       // the error object below shows what the API said
     }
@@ -37,6 +35,7 @@ export default function RegisterPage() {
         <button disabled={isLoading}>Create</button>
         {error && "data" in error && <pre role="alert">{JSON.stringify(error.data, null, 2)}</pre>}
       </form>
+      <GoogleAuthButton />
       <p>Already have an account? <Link to="/login">Sign in</Link></p>
     </main>
   );

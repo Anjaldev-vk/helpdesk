@@ -10,6 +10,7 @@ x-core-env: &core-env
   DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,core
   NUM_PROXIES: "1"
   FRONTEND_URL: http://localhost:8080
+  GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
 
 x-ai-env: &ai-env
   AI_DATABASE_URL: postgresql+asyncpg://ai_user:${AI_DB_PASSWORD:-localdev}@db:5432/ai_db
@@ -228,7 +229,10 @@ services:
 
   web:
     profiles: [app]
-    build: ./web
+    build:
+      context: ./web
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-${GOOGLE_OAUTH_CLIENT_ID:-}}
     restart: unless-stopped
     ports:
       - "8080:80"

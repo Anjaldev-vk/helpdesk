@@ -1,8 +1,11 @@
 from uuid import uuid4
 
+from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from django.utils.text import slugify
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token
 from rest_framework import serializers
 
 from organizations.models import Membership, Organization
@@ -34,3 +37,23 @@ class RegisterSerializer(serializers.Serializer):
         )
         Membership.objects.create(user=user, organization=org, role=Membership.Role.OWNER)
         return user
+
+
+class GoogleLoginSerializer(serializers.Serializer):
+    credential = serializers.CharField()
+
+    def validate(self, attrs):
+        client_id = settings.GOOGLE_OAUTH_CLIENT_ID
+        if not client_id:
+            raise serializers.ValidationError("Google login is not configured.")
+        try:
+            claims = id_token.verify_oauth2_token(
+                attrs["credential"], google_requests.Request(), client_id
+            )
+        except ValueError as err:
+            raise serializers.ValidationError("Invalid Google token.") from err
+        if not claims.get("email_verified") or not claims.get("email"):
+            raise serializers.ValidationError("Google email is not verified.")
+        attrs["email"] = claims["email"].lower()
+        attrs["name"] = claims.get("name", "")
+        return attrs

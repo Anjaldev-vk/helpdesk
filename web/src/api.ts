@@ -103,6 +103,9 @@ export const api = createApi({
     login: build.mutation<Tokens, { email: string; password: string }>({
       query: (body) => ({ url: "/auth/login/", method: "POST", body }),
     }),
+    googleLogin: build.mutation<Tokens, { credential: string }>({
+      query: (body) => ({ url: "/auth/google/", method: "POST", body }),
+    }),
     register: build.mutation<unknown, { email: string; password: string; company_name: string }>({
       query: (body) => ({ url: "/auth/register/", method: "POST", body }),
     }),
@@ -202,6 +205,7 @@ export const api = createApi({
 
 export const {
   useLoginMutation,
+  useGoogleLoginMutation,
   useRegisterMutation,
   useMeQuery,
   useTicketsQuery,

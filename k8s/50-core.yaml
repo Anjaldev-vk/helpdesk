@@ -49,6 +49,8 @@ spec:
               valueFrom: {secretKeyRef: {name: app-secrets, key: POSTGRES_PASSWORD}}
             - name: DJANGO_SECRET_KEY
               valueFrom: {secretKeyRef: {name: app-secrets, key: DJANGO_SECRET_KEY}}
+            - name: GOOGLE_OAUTH_CLIENT_ID
+              valueFrom: {secretKeyRef: {name: app-secrets, key: GOOGLE_OAUTH_CLIENT_ID, optional: true}}
           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
           readinessProbe:
             httpGet:
@@ -114,6 +116,8 @@ spec:
               valueFrom: {secretKeyRef: {name: app-secrets, key: POSTGRES_PASSWORD}}
             - name: DJANGO_SECRET_KEY
               valueFrom: {secretKeyRef: {name: app-secrets, key: DJANGO_SECRET_KEY}}
+            - name: GOOGLE_OAUTH_CLIENT_ID
+              valueFrom: {secretKeyRef: {name: app-secrets, key: GOOGLE_OAUTH_CLIENT_ID, optional: true}}
           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
           resources:
             requests: {cpu: 100m, memory: 256Mi}
@@ -163,6 +167,8 @@ spec:
               valueFrom: {secretKeyRef: {name: app-secrets, key: POSTGRES_PASSWORD}}
             - name: DJANGO_SECRET_KEY
               valueFrom: {secretKeyRef: {name: app-secrets, key: DJANGO_SECRET_KEY}}
+            - name: GOOGLE_OAUTH_CLIENT_ID
+              valueFrom: {secretKeyRef: {name: app-secrets, key: GOOGLE_OAUTH_CLIENT_ID, optional: true}}
           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
           resources:
             requests: {cpu: 50m, memory: 128Mi}
@@ -210,6 +216,8 @@ spec:
               valueFrom: {secretKeyRef: {name: app-secrets, key: POSTGRES_PASSWORD}}
             - name: DJANGO_SECRET_KEY
               valueFrom: {secretKeyRef: {name: app-secrets, key: DJANGO_SECRET_KEY}}
+            - name: GOOGLE_OAUTH_CLIENT_ID
+              valueFrom: {secretKeyRef: {name: app-secrets, key: GOOGLE_OAUTH_CLIENT_ID, optional: true}}
           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
           resources:
             requests: {cpu: 50m, memory: 192Mi}

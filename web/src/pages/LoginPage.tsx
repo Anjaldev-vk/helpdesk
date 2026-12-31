@@ -1,23 +1,21 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 import { useLoginMutation } from "../api";
-import { loggedIn } from "../features/auth/authSlice";
-import { useAppDispatch } from "../hooks";
+import GoogleAuthButton from "../components/GoogleAuthButton";
+import { useCompleteAuth } from "../features/auth/useCompleteAuth";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [login, { isLoading, isError }] = useLoginMutation();
-  const dispatch = useAppDispatch();
-  const navigate = useNavigate();
+  const completeAuth = useCompleteAuth();
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     try {
       const tokens = await login({ email, password }).unwrap();
-      dispatch(loggedIn(tokens));
-      navigate("/tickets");
+      completeAuth(tokens);
     } catch {
       // isError renders the message below
     }
@@ -48,6 +46,7 @@ export default function LoginPage() {
         <button disabled={isLoading}>{isLoading ? "Signing in..." : "Sign in"}</button>
         {isError && <p role="alert">Wrong email or password, or too many attempts.</p>}
       </form>
+      <GoogleAuthButton />
       <p>New company? <Link to="/register">Create a workspace</Link></p>
     </main>
   );
