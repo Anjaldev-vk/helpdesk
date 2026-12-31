@@ -30,7 +30,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: web
-          image: helpdesk-web:v3
+          image: helpdesk-web:v4
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80

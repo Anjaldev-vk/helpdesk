@@ -21,6 +21,7 @@ from organizations.permissions import IsOrgMember, IsOrgOwner
 
 from . import storage
 from .filters import TicketFilter
+from .metrics import tickets_created_total
 from .models import Attachment, Ticket
 from .realtime import notify
 from .serializers import (
@@ -105,6 +106,7 @@ class TicketListCreateView(TicketAccessMixin, generics.ListCreateAPIView):
         })
         transaction.on_commit(lambda: notify(org_id, ticket.id, "created"))
         transaction.on_commit(lambda: cache.delete(stats_key(org_id)))
+        transaction.on_commit(lambda: tickets_created_total.labels(priority=priority).inc())
 
 
 class TicketDetailView(TicketAccessMixin, generics.RetrieveUpdateAPIView):

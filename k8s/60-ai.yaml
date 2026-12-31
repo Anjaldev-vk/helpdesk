@@ -3,11 +3,14 @@ kind: Service
 metadata:
   name: ai
   namespace: deskpilot
+  labels:
+    app: ai
 spec:
   selector:
     app: ai
   ports:
-    - port: 8001
+    - name: http
+      port: 8001
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -31,7 +34,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: ai
-          image: helpdesk-ai:v2
+          image: helpdesk-ai:v3
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8001
@@ -99,8 +102,10 @@ spec:
         fsGroup: 1000
       containers:
         - name: consumer
-          image: helpdesk-ai:dev
+          image: helpdesk-ai:v3
           imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8002
           command: ["python", "-m", "app.consumer"]
           envFrom:
             - configMapRef:

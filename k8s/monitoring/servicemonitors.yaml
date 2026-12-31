@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-consumer
+  namespace: deskpilot
+  labels:
+    app: ai-consumer
+spec:
+  selector:
+    app: ai-consumer
+  ports:
+    - name: metrics
+      port: 8002
+      targetPort: 8002
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: core
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - deskpilot
+  selector:
+    matchLabels:
+      app: core
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: ai
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - deskpilot
+  selector:
+    matchLabels:
+      app: ai
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: ai-consumer
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - deskpilot
+  selector:
+    matchLabels:
+      app: ai-consumer
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s

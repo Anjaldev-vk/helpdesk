@@ -1,0 +1,77 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: deskpilot-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: deskpilot.rules
+      interval: 15s
+      rules:
+        - alert: High5xxErrorRate
+          expr: |
+            (
+              (sum(rate(django_http_responses_total_by_status_total{status=~"5.."}[5m])) or vector(0))
+              +
+              (sum(rate(http_requests_total{status=~"5.."}[5m])) or vector(0))
+            )
+            /
+            clamp_min(
+              (sum(rate(django_http_responses_total_by_status_total[5m])) or vector(0))
+              +
+              (sum(rate(http_requests_total[5m])) or vector(0)),
+              0.001
+            ) > 0.05
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: 5xx error rate above 5% for 5 minutes
+
+        - alert: PodRepeatedRestarts
+          expr: |
+            (increase(kube_pod_container_status_restarts_total{namespace="deskpilot"}[10m]) >= 2)
+            and on(pod)
+            kube_pod_info{namespace="deskpilot"}
+          for: 30s
+          labels:
+            severity: warning
+          annotations:
+            summary: Pod {{ $labels.pod }} is restarting repeatedly
+
+        - alert: KafkaDLQEvents
+          expr: increase(dlq_events_total[5m]) > 0
+          for: 0m
+          labels:
+            severity: warning
+          annotations:
+            summary: Events sent to Kafka dead-letter queue ({{ $labels.reason }})
+
+        - alert: HighP95Latency
+          expr: |
+            (
+              histogram_quantile(
+                0.95,
+                sum(rate(django_http_requests_latency_including_middlewares_seconds_bucket[5m])) by (le)
+              ) > 1.0
+            )
+            or
+            (
+              histogram_quantile(
+                0.95,
+                sum(rate(http_request_duration_seconds_bucket[5m])) by (le)
+              ) > 1.0
+            )
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Service p95 request latency above 1s for 5 minutes
+
+        - alert: CoreNoReadyReplicas
+          expr: kube_deployment_status_replicas_available{namespace="deskpilot",deployment="core"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: Deployment core has 0 available replicas

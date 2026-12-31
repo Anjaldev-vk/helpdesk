@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.auth import get_current_user_id, get_membership
 from app.routers.agent_runs import router as agent_runs_router
@@ -21,6 +22,9 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Helpdesk AI Service", lifespan=lifespan)
+Instrumentator(excluded_handlers=["/health", "/metrics"]).instrument(app).expose(
+    app, include_in_schema=False
+)
 app.include_router(documents_router)
 app.include_router(search_router)
 app.include_router(rag_router)

@@ -1,0 +1,122 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: deskpilot-red-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  deskpilot-red.json: |
+    {
+      "title": "DeskPilot RED & Agent Dashboard",
+      "uid": "deskpilot-red",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "10s",
+      "time": { "from": "now-30m", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "title": "Request Rate (req/s) by Service",
+          "type": "timeseries",
+          "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+          "targets": [
+            {
+              "expr": "sum(rate(django_http_requests_before_middlewares_total[1m]))",
+              "legendFormat": "core",
+              "refId": "A"
+            },
+            {
+              "expr": "sum(rate(http_requests_total[1m]))",
+              "legendFormat": "ai",
+              "refId": "B"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "5xx Error Rate (%)",
+          "type": "timeseries",
+          "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+          "targets": [
+            {
+              "expr": "100 * (sum(rate(django_http_responses_total_by_status_total{status=~\"5..\"}[1m])) or vector(0)) / clamp_min(sum(rate(django_http_responses_total_by_status_total[1m])), 0.001)",
+              "legendFormat": "core 5xx %",
+              "refId": "A"
+            },
+            {
+              "expr": "100 * (sum(rate(http_requests_total{status=~\"5..\"}[1m])) or vector(0)) / clamp_min(sum(rate(http_requests_total[1m])), 0.001)",
+              "legendFormat": "ai 5xx %",
+              "refId": "B"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "p95 Latency (s) per Service",
+          "type": "timeseries",
+          "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.95, sum(rate(django_http_requests_latency_including_middlewares_seconds_bucket[1m])) by (le))",
+              "legendFormat": "core p95",
+              "refId": "A"
+            },
+            {
+              "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[1m])) by (le))",
+              "legendFormat": "ai p95",
+              "refId": "B"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Pod Restarts (deskpilot)",
+          "type": "timeseries",
+          "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+          "targets": [
+            {
+              "expr": "sum by (pod) (kube_pod_container_status_restarts_total{namespace=\"deskpilot\"})",
+              "legendFormat": "{{pod}}",
+              "refId": "A"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Agent Run Duration p95 (s) & Rate",
+          "type": "timeseries",
+          "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.95, sum(rate(agent_run_duration_seconds_bucket[5m])) by (le, status))",
+              "legendFormat": "p95 ({{status}})",
+              "refId": "A"
+            },
+            {
+              "expr": "sum by (status) (rate(agent_run_duration_seconds_count[5m]))",
+              "legendFormat": "runs/s ({{status}})",
+              "refId": "B"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Tickets Created & DLQ Events (rate)",
+          "type": "timeseries",
+          "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+          "targets": [
+            {
+              "expr": "sum by (priority) (rate(tickets_created_total[5m]))",
+              "legendFormat": "tickets ({{priority}})",
+              "refId": "A"
+            },
+            {
+              "expr": "sum by (reason) (rate(dlq_events_total[5m]))",
+              "legendFormat": "dlq ({{reason}})",
+              "refId": "B"
+            }
+          ]
+        }
+      ]
+    }

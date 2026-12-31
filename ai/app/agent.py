@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from app.agent_runs import write_agent_run
 from app.llm import get_llm
+from app.metrics import agent_run_duration_seconds
 from app.routers.search import retrieve
 
 TRIAGE_SYSTEM = (
@@ -113,20 +114,23 @@ async def run_ticket_agent(
             "description": description,
         })
     except Exception as exc:
-        latency_ms = int((time.perf_counter() - t0) * 1000)
+        elapsed = time.perf_counter() - t0
+        agent_run_duration_seconds.labels(status="error").observe(elapsed)
         await write_agent_run(
             org_id=org_id,
             ticket_id=ticket_id,
             status="error",
             model=model_name,
-            latency_ms=latency_ms,
+            latency_ms=int(elapsed * 1000),
             steps=[],
             error=f"{type(exc).__name__}: {exc}",
         )
         raise
 
-    latency_ms = int((time.perf_counter() - t0) * 1000)
+    elapsed = time.perf_counter() - t0
+    latency_ms = int(elapsed * 1000)
     status = "escalated" if state.get("needs_human") else "drafted"
+    agent_run_duration_seconds.labels(status=status).observe(elapsed)
     steps: list[dict[str, Any]] = [
         {
             "step": "triage",

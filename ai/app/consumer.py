@@ -6,9 +6,11 @@ import uuid
 from datetime import UTC, datetime
 
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
+from prometheus_client import start_http_server
 
 from app.agent import run_ticket_agent
 from app.db import SessionLocal, engine
+from app.metrics import dlq_events_total
 from app.models import ProcessedEvent
 from app.vector_store import close_qdrant_store, init_qdrant_store
 
@@ -87,6 +89,7 @@ async def handle(message, producer):
     except (ValueError, KeyError, TypeError):
         # Retrying can never fix a malformed message
         raw = message.value.decode(errors="replace")
+        dlq_events_total.labels(reason="invalid_message").inc()
         await send(producer, DLQ_TOPIC, "invalid", {"error": "invalid message", "raw": raw})
         return
 
@@ -107,6 +110,7 @@ async def handle(message, producer):
             logger.warning("Attempt %s failed for event %s: %s", attempt, event_id, error)
             await asyncio.sleep(RETRY_BASE_SECONDS ** attempt)
     else:
+        dlq_events_total.labels(reason="analysis_failed").inc()
         await send(producer, DLQ_TOPIC, str(ticket_id), {"error": str(last_error), "event": event})
         return
 
@@ -126,6 +130,7 @@ async def main():
     producer = AIOKafkaProducer(
         bootstrap_servers=BOOTSTRAP, acks="all", enable_idempotence=True
     )
+    start_http_server(int(os.environ.get("METRICS_PORT", "8002")))
     await init_qdrant_store()
     await consumer.start()
     await producer.start()

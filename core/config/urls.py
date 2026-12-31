@@ -12,6 +12,7 @@ def health(request):
 
 urlpatterns = [
     path("api/health/", health),
+    path("", include("django_prometheus.urls")),
     path("admin/", admin.site.urls),
     path("api/auth/", include("accounts.urls")),
     path("api/", include("organizations.urls")),

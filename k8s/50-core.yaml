@@ -3,11 +3,14 @@ kind: Service
 metadata:
   name: core
   namespace: deskpilot
+  labels:
+    app: core
 spec:
   selector:
     app: core
   ports:
-    - port: 8000
+    - name: http
+      port: 8000
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -37,7 +40,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: core
-          image: helpdesk-core:v3
+          image: helpdesk-core:v4
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
