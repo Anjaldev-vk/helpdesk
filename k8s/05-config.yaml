@@ -17,3 +17,5 @@ data:
   FRONTEND_URL: http://localhost:8082
   CORE_URL: http://core:8000
   GEMINI_MODEL: gemini-3.5-flash-lite
+  QDRANT_URL: http://qdrant:6333
+  VECTOR_STORE: pgvector

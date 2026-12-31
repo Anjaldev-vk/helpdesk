@@ -1,5 +1,6 @@
 import asyncio
 import sys
+import time
 from pathlib import Path
 
 SERVICE_DIR = Path(__file__).resolve().parent.parent
@@ -8,6 +9,7 @@ if str(SERVICE_DIR) not in sys.path:
 
 from app.db import SessionLocal, engine  # noqa: E402
 from app.routers.search import retrieve  # noqa: E402
+from app.vector_store import close_qdrant_store, init_qdrant_store  # noqa: E402
 
 ORG_ID = 1
 CASES = [
@@ -34,18 +36,38 @@ CASES = [
 ]
 
 
-async def main():
+async def evaluate(backend: str):
     top1 = top3 = 0
+    total_ms = 0.0
     async with SessionLocal() as session:
+        # Warm up query embedding and backend connection before timing
+        await retrieve(session, ORG_ID, CASES[0][0], backend=backend)
         for question, expected in CASES:
-            rows = await retrieve(session, ORG_ID, question)
+            t0 = time.perf_counter()
+            rows = await retrieve(session, ORG_ID, question, backend=backend)
+            total_ms += (time.perf_counter() - t0) * 1000
             files = [r.filename for r in rows]
             top1 += files[:1] == [expected]
             top3 += expected in files
             if files[:1] != [expected]:
-                print(f"MISS: {question!r} -> {files} (expected {expected})")
-    print(f"top-1: {top1}/{len(CASES)}  top-3: {top3}/{len(CASES)}")
-    await engine.dispose()
+                print(f"[{backend}] MISS: {question!r} -> {files} (expected {expected})")
+    avg_ms = total_ms / len(CASES)
+    print(
+        f"{backend}: top-1={top1}/{len(CASES)}  top-3={top3}/{len(CASES)}  "
+        f"total={total_ms:.1f}ms  avg={avg_ms:.2f}ms/query"
+    )
+
+
+async def main():
+    backends = sys.argv[1:] or ["pgvector", "qdrant"]
+    if "qdrant" in backends:
+        await init_qdrant_store()
+    try:
+        for backend in backends:
+            await evaluate(backend)
+    finally:
+        await close_qdrant_store()
+        await engine.dispose()
 
 
 if __name__ == "__main__":

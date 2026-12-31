@@ -15,3 +15,5 @@ PUBLIC_KEY_PATH = (
     if "JWT_KEYS_DIR" in os.environ
     else ROOT_DIR / "keys" / "jwt_public.pem"
 )
+QDRANT_URL = os.getenv("QDRANT_URL", "")
+VECTOR_STORE = os.getenv("VECTOR_STORE", "pgvector").lower()

@@ -7,6 +7,8 @@ x-core-env: &core-env
   KAFKA_BOOTSTRAP_SERVERS: kafka:19092
   JWT_KEYS_DIR: /keys
   GROQ_API_KEY: ${GROQ_API_KEY:-}
+  QDRANT_URL: http://qdrant:6333
+  VECTOR_STORE: ${VECTOR_STORE:-pgvector}
   DJANGO_DEBUG: "0"
   DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,core
   NUM_PROXIES: "1"
@@ -19,6 +21,8 @@ x-ai-env: &ai-env
   CORE_URL: http://core:8000
   JWT_KEYS_DIR: /keys
   GROQ_API_KEY: ${GROQ_API_KEY:-}
+  QDRANT_URL: http://qdrant:6333
+  VECTOR_STORE: ${VECTOR_STORE:-pgvector}
 
 services:
   db:
@@ -48,6 +52,13 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  qdrant:
+    image: qdrant/qdrant
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrantdata:/qdrant/storage
 
   kafka:
     image: apache/kafka:4.4.0
@@ -81,7 +92,14 @@ services:
     image: apache/kafka:4.4.0
     restart: "no"
     depends_on:
-      kafka:
+      qdrant:
+    image: qdrant/qdrant
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrantdata:/qdrant/storage
+
+  kafka:
         condition: service_healthy
     entrypoint: ["/bin/sh", "-c"]
     command:
@@ -248,3 +266,4 @@ volumes:
   pgdata:
   kafkadata:
   fastembed:
+  qdrantdata:

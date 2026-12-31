@@ -10,6 +10,7 @@ from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
 from app.agent import build_graph
 from app.db import SessionLocal, engine
 from app.models import ProcessedEvent
+from app.vector_store import close_qdrant_store, init_qdrant_store
 
 logger = logging.getLogger("consumer")
 
@@ -124,6 +125,7 @@ async def main():
     producer = AIOKafkaProducer(
         bootstrap_servers=BOOTSTRAP, acks="all", enable_idempotence=True
     )
+    await init_qdrant_store()
     await consumer.start()
     await producer.start()
     try:
@@ -135,6 +137,7 @@ async def main():
     finally:
         await consumer.stop()
         await producer.stop()
+        await close_qdrant_store()
         await engine.dispose()
 
 

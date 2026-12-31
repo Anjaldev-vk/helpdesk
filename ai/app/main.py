@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI
 
 from app.auth import get_current_user_id, get_membership
@@ -5,8 +7,19 @@ from app.routers.documents import router as documents_router
 from app.routers.rag import router as rag_router
 from app.routers.search import router as search_router
 from app.routers.transcribe import router as transcribe_router
+from app.vector_store import close_qdrant_store, init_qdrant_store
 
-app = FastAPI(title="Helpdesk AI Service")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    await init_qdrant_store()
+    try:
+        yield
+    finally:
+        await close_qdrant_store()
+
+
+app = FastAPI(title="Helpdesk AI Service", lifespan=lifespan)
 app.include_router(documents_router)
 app.include_router(search_router)
 app.include_router(rag_router)

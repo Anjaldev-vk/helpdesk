@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
@@ -10,8 +11,15 @@ from app.auth import get_membership
 from app.db import get_session
 from app.embeddings import chunk_text, embed_passages
 from app.models import Chunk, Document
+from app.vector_store import (
+    ChunkRecord,
+    get_qdrant_store,
+    get_shared_qdrant_store,
+    qdrant_enabled,
+)
 
 router = APIRouter(prefix="/orgs/{org_id}/documents", tags=["documents"])
+logger = logging.getLogger(__name__)
 MAX_BYTES = 1_000_000
 
 
@@ -56,12 +64,42 @@ async def upload(
     )
     session.add(document)
     await session.flush()  # gives us document.id
-    session.add_all([
+    chunks = [
         Chunk(document_id=document.id, org_id=member["org_id"], text=t, embedding=v)
         for t, v in zip(pieces, vectors, strict=True)
-    ])
+    ]
+    session.add_all(chunks)
+    await session.flush()  # assigns chunk.id for Qdrant point IDs
     await session.commit()
     await session.refresh(document)
+
+    if qdrant_enabled():
+        records = [
+            ChunkRecord(
+                id=chunk.id,
+                org_id=chunk.org_id,
+                document_id=document.id,
+                filename=document.filename,
+                text=chunk.text,
+                embedding=vector,
+            )
+            for chunk, vector in zip(chunks, vectors, strict=True)
+        ]
+        shared = get_shared_qdrant_store()
+        qdrant = shared if shared is not None else get_qdrant_store()
+        try:
+            await qdrant.upsert_chunks(records)
+        except Exception:
+            logger.warning(
+                "Qdrant sync failed on upload for org_id=%s document_id=%s",
+                member["org_id"],
+                document.id,
+                exc_info=True,
+            )
+        finally:
+            if shared is None:
+                await qdrant.close()
+
     return document
 
 
@@ -95,3 +133,19 @@ async def delete_document(
         raise HTTPException(404, "Document not found")
     await session.delete(document)  # the database cascades to the chunks
     await session.commit()
+
+    if qdrant_enabled():
+        shared = get_shared_qdrant_store()
+        qdrant = shared if shared is not None else get_qdrant_store()
+        try:
+            await qdrant.delete_document(org_id=member["org_id"], document_id=document_id)
+        except Exception:
+            logger.warning(
+                "Qdrant delete failed for org_id=%s document_id=%s",
+                member["org_id"],
+                document_id,
+                exc_info=True,
+            )
+        finally:
+            if shared is None:
+                await qdrant.close()
