@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
 
-from app.agent import build_graph
+from app.agent import run_ticket_agent
 from app.db import SessionLocal, engine
 from app.models import ProcessedEvent
 from app.vector_store import close_qdrant_store, init_qdrant_store
@@ -63,12 +63,13 @@ async def mark_processed(event_id: str):
 async def analyze(event: dict) -> dict:
     data = event["data"]
     async with SessionLocal() as session:
-        graph = build_graph(session)
-        state = await graph.ainvoke({
-            "org_id": data["org_id"],
-            "title": data["title"],
-            "description": data["description"],
-        })
+        state = await run_ticket_agent(
+            session,
+            org_id=data["org_id"],
+            ticket_id=data["ticket_id"],
+            title=data["title"],
+            description=data["description"],
+        )
     return {
         "ticket_id": data["ticket_id"],
         "org_id": data["org_id"],

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agent import build_graph
+from app.agent import build_graph, run_ticket_agent
 from app.auth import get_membership
 from app.db import get_session
 from app.llm import get_llm
@@ -23,6 +23,7 @@ class Question(BaseModel):
 class TicketIn(BaseModel):
     title: str = Field(min_length=3, max_length=200)
     description: str = Field(min_length=3, max_length=5000)
+    ticket_id: int | None = None
 
 
 @router.post("/orgs/{org_id}/ask")
@@ -62,13 +63,21 @@ async def analyze_ticket(
 ):
     if member["role"] == "member":
         raise HTTPException(403, "Only agents and owners can analyze tickets")
-    graph = build_graph(session)
     try:
-        state = await graph.ainvoke({
-            "org_id": member["org_id"],
-            "title": body.title,
-            "description": body.description,
-        })
+        if body.ticket_id is not None:
+            state = await run_ticket_agent(
+                session,
+                org_id=member["org_id"],
+                ticket_id=body.ticket_id,
+                title=body.title,
+                description=body.description,
+            )
+        else:
+            state = await build_graph(session).ainvoke({
+                "org_id": member["org_id"],
+                "title": body.title,
+                "description": body.description,
+            })
     except Exception as error:
         raise HTTPException(502, "The AI model is unavailable") from error
     return {

@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 
 from app.auth import get_current_user_id, get_membership
+from app.routers.agent_runs import router as agent_runs_router
 from app.routers.documents import router as documents_router
 from app.routers.rag import router as rag_router
 from app.routers.search import router as search_router
@@ -24,6 +25,7 @@ app.include_router(documents_router)
 app.include_router(search_router)
 app.include_router(rag_router)
 app.include_router(transcribe_router)
+app.include_router(agent_runs_router)
 
 
 @app.get("/health")

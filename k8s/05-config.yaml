@@ -19,3 +19,6 @@ data:
   GEMINI_MODEL: gemini-3.5-flash-lite
   QDRANT_URL: http://qdrant:6333
   VECTOR_STORE: pgvector
+  DYNAMODB_ENDPOINT_URL: http://dynamodb:8000
+  DYNAMODB_TABLE: agent_runs
+  AWS_DEFAULT_REGION: ap-south-1

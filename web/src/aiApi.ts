@@ -15,6 +15,26 @@ export interface AskResult {
 export interface TranscribeResult {
   text: string;
 }
+export interface AgentRunStep {
+  step: string;
+  category?: string;
+  priority?: string;
+  chunk_ids?: number[];
+  hit_count?: number;
+  outcome?: string;
+  sources?: string[];
+}
+export interface AgentRun {
+  org_id: number;
+  run_id: string;
+  ticket_id: number;
+  status: "drafted" | "escalated" | "error";
+  model: string;
+  latency_ms: number;
+  steps: AgentRunStep[];
+  error: string;
+  expires_at: number;
+}
 
 export const aiApi = createApi({
   reducerPath: "aiApi",
@@ -54,6 +74,12 @@ export const aiApi = createApi({
         return { url: `/orgs/${orgId}/transcribe`, method: "POST", body };
       },
     }),
+    agentRuns: build.query<AgentRun[], { orgId: number; ticketId: number; limit?: number }>({
+      query: ({ orgId, ticketId, limit = 10 }) => ({
+        url: `/orgs/${orgId}/tickets/${ticketId}/agent-runs`,
+        params: { limit },
+      }),
+    }),
   }),
 });
 
@@ -63,4 +89,5 @@ export const {
   useDeleteDocumentMutation,
   useAskMutation,
   useTranscribeMutation,
+  useAgentRunsQuery,
 } = aiApi;

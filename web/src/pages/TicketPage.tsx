@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import { useAgentRunsQuery } from "../aiApi";
 import {
   useAddCommentMutation,
   useCommentsQuery,
@@ -32,6 +33,7 @@ export default function TicketPage() {
   const { data: comments } = useCommentsQuery({ orgId, ticketId }, { skip });
   const { data: members } = useMembersQuery(orgId, { skip: skip || !isStaff });
   const { data: teams } = useTeamsQuery(orgId, { skip });
+  const { data: agentRuns } = useAgentRunsQuery({ orgId, ticketId }, { skip: skip || !isStaff });
   const [addComment, { isLoading: sending, error: commentError }] = useAddCommentMutation();
   const [updateTicket, { error: updateError }] = useUpdateTicketMutation();
 
@@ -138,6 +140,32 @@ export default function TicketPage() {
                 Use as reply (you can edit it first)
               </button>
             </>
+          )}
+        </section>
+      )}
+
+      {isStaff && (
+        <section>
+          <h2>Agent history</h2>
+          {!agentRuns || agentRuns.length === 0 ? (
+            <p>No agent runs logged yet.</p>
+          ) : (
+            <ul>
+              {agentRuns.map((run) => {
+                const timestamp = run.run_id.split("#")[0];
+                const chunkStep = run.steps.find((s) => s.step === "retrieve");
+                return (
+                  <li key={run.run_id}>
+                    <strong>{run.status}</strong> - {run.model || "unknown"} ({run.latency_ms}ms) -{" "}
+                    {new Date(timestamp).toLocaleString()}
+                    {chunkStep?.chunk_ids && chunkStep.chunk_ids.length > 0 && (
+                      <> - chunks [{chunkStep.chunk_ids.join(", ")}]</>
+                    )}
+                    {run.error && <> - {run.error}</>}
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </section>
       )}

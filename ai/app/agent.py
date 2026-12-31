@@ -1,11 +1,13 @@
 import os
+import time
 from functools import lru_cache
-from typing import Literal, TypedDict
+from typing import Any, Literal, TypedDict
 
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel
 
+from app.agent_runs import write_agent_run
 from app.llm import get_llm
 from app.routers.search import retrieve
 
@@ -32,6 +34,7 @@ class TicketState(TypedDict, total=False):
     category: str
     priority: str
     rows: list
+    chunk_ids: list[int]
     draft: str
     sources: list[str]
     needs_human: bool
@@ -53,7 +56,11 @@ def build_graph(session):
 
     async def retrieve_docs(state: TicketState):
         question = f"{state['title']}\n{state['description']}"
-        return {"rows": await retrieve(session, state["org_id"], question)}
+        rows = await retrieve(session, state["org_id"], question)
+        chunk_ids = [
+            int(cid) for r in rows if (cid := getattr(r, "chunk_id", None)) is not None
+        ]
+        return {"rows": rows, "chunk_ids": chunk_ids}
 
     def route(state: TicketState):
         return "draft" if state["rows"] else "escalate"
@@ -86,3 +93,63 @@ def build_graph(session):
     graph.add_edge("draft", END)
     graph.add_edge("escalate", END)
     return graph.compile()
+
+
+async def run_ticket_agent(
+    session,
+    *,
+    org_id: int,
+    ticket_id: int,
+    title: str,
+    description: str,
+) -> dict[str, Any]:
+    model_name = os.getenv("GEMINI_MODEL", "")
+    t0 = time.perf_counter()
+    graph = build_graph(session)
+    try:
+        state = await graph.ainvoke({
+            "org_id": org_id,
+            "title": title,
+            "description": description,
+        })
+    except Exception as exc:
+        latency_ms = int((time.perf_counter() - t0) * 1000)
+        await write_agent_run(
+            org_id=org_id,
+            ticket_id=ticket_id,
+            status="error",
+            model=model_name,
+            latency_ms=latency_ms,
+            steps=[],
+            error=f"{type(exc).__name__}: {exc}",
+        )
+        raise
+
+    latency_ms = int((time.perf_counter() - t0) * 1000)
+    status = "escalated" if state.get("needs_human") else "drafted"
+    steps: list[dict[str, Any]] = [
+        {
+            "step": "triage",
+            "category": state.get("category", ""),
+            "priority": state.get("priority", ""),
+        },
+        {
+            "step": "retrieve",
+            "chunk_ids": state.get("chunk_ids", []),
+            "hit_count": len(state.get("rows", [])),
+        },
+        {
+            "step": "decision",
+            "outcome": status,
+            "sources": state.get("sources", []),
+        },
+    ]
+    await write_agent_run(
+        org_id=org_id,
+        ticket_id=ticket_id,
+        status=status,
+        model=model_name,
+        latency_ms=latency_ms,
+        steps=steps,
+    )
+    return state
