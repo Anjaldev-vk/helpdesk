@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { aiApi } from "../aiApi";
 import { api, useCreateTicketMutation, useMeQuery, useTeamsQuery, useTicketsQuery } from "../api";
+import VoiceRecorder from "../components/VoiceRecorder";
 import { loggedOut } from "../features/auth/authSlice";
 import { useAppDispatch } from "../hooks";
 import { useTicketFilters } from "../stores/ticketFilters";
@@ -82,6 +83,12 @@ export default function TicketsPage() {
         <p><input placeholder="Title" value={title} required onChange={(e) => setTitle(e.target.value)} /></p>
         <p><textarea placeholder="Describe the problem" value={description} required
           onChange={(e) => setDescription(e.target.value)} /></p>
+        <VoiceRecorder
+          orgId={org.id}
+          onTranscribed={(text) =>
+            setDescription((prev) => (prev.trim() ? `${prev.trim()}\n${text}` : text))
+          }
+        />
         <p>
           <select value={teamId} onChange={(e) => setTeamId(e.target.value)}>
             <option value="">No team (any agent can pick it up)</option>

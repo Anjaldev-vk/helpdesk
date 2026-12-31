@@ -45,6 +45,8 @@ spec:
               value: postgresql+asyncpg://ai_user:$(AI_DB_PASSWORD)@db:5432/ai_db
             - name: GOOGLE_API_KEY
               valueFrom: {secretKeyRef: {name: app-secrets, key: GOOGLE_API_KEY}}
+            - name: GROQ_API_KEY
+              valueFrom: {secretKeyRef: {name: app-secrets, key: GROQ_API_KEY, optional: true}}
           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
           readinessProbe:
             httpGet:
@@ -110,6 +112,8 @@ spec:
               value: postgresql+asyncpg://ai_user:$(AI_DB_PASSWORD)@db:5432/ai_db
             - name: GOOGLE_API_KEY
               valueFrom: {secretKeyRef: {name: app-secrets, key: GOOGLE_API_KEY}}
+            - name: GROQ_API_KEY
+              valueFrom: {secretKeyRef: {name: app-secrets, key: GROQ_API_KEY, optional: true}}
           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
           resources:
             requests: {cpu: 100m, memory: 256Mi}

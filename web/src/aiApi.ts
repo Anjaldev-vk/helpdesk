@@ -12,6 +12,9 @@ export interface AskResult {
   answer: string;
   sources: string[];
 }
+export interface TranscribeResult {
+  text: string;
+}
 
 export const aiApi = createApi({
   reducerPath: "aiApi",
@@ -44,6 +47,13 @@ export const aiApi = createApi({
         body,
       }),
     }),
+    transcribe: build.mutation<TranscribeResult, { orgId: number; audio: Blob; filename: string }>({
+      query: ({ orgId, audio, filename }) => {
+        const body = new FormData();
+        body.append("file", audio, filename);
+        return { url: `/orgs/${orgId}/transcribe`, method: "POST", body };
+      },
+    }),
   }),
 });
 
@@ -52,4 +62,5 @@ export const {
   useUploadDocumentMutation,
   useDeleteDocumentMutation,
   useAskMutation,
+  useTranscribeMutation,
 } = aiApi;
