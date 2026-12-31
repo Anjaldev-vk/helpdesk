@@ -1,6 +1,7 @@
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, permissions
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -80,7 +81,10 @@ class TeamBase:
 
 class TeamListCreateView(TeamBase, generics.ListCreateAPIView):
     def perform_create(self, serializer):
-        serializer.save(organization_id=self.kwargs["org_id"])
+        try:
+            serializer.save(organization_id=self.kwargs["org_id"])
+        except IntegrityError as err:
+            raise ValidationError({"name": ["A team with this name already exists."]}) from err
 
 
 class TeamDetailView(TeamBase, generics.RetrieveUpdateDestroyAPIView):

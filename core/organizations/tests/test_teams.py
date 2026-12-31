@@ -1,8 +1,10 @@
 import pytest
+from django.db import IntegrityError
 from rest_framework.test import APIClient
 
 from accounts.models import User
 from organizations.models import Membership, Organization
+from organizations.serializers import TeamStaffSerializer
 
 
 def make_member(org, email, role):
@@ -94,3 +96,15 @@ def test_team_controls_agent_ticket_visibility(org):
     list_ids = [t["id"] for t in agent.get(f"/api/orgs/{org.id}/tickets/").data["results"]]
     assert list_ids == [ticket_id]
     assert agent.get(f"/api/orgs/{org.id}/tickets/{ticket_id}/").status_code == 200
+
+
+def test_duplicate_team_race_returns_400(org, monkeypatch):
+    owner, _ = make_member(org, "o@test.com", "owner")
+
+    def raise_integrity(*args, **kwargs):
+        raise IntegrityError("duplicate key value violates unique constraint")
+
+    monkeypatch.setattr(TeamStaffSerializer, "save", raise_integrity)
+    res = owner.post(f"/api/orgs/{org.id}/teams/", {"name": "IT"})
+    assert res.status_code == 400
+    assert res.data == {"name": ["A team with this name already exists."]}
