@@ -49,6 +49,10 @@ export interface Ticket {
   description: string;
   status: string;
   priority: string;
+  team?: number | null;
+  assignee?: number | null;
+  due_at?: string | null;
+  created_by?: number;
   created_at: string;
 }
 export interface Page<T> {

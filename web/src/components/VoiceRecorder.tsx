@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useTranscribeMutation } from "../aiApi";
 import { errorText } from "../errors";
+import { Button, ErrorMessage } from "./ui";
 
 const EXTENSIONS: Record<string, string> = {
   "audio/webm": "webm",
@@ -83,13 +84,22 @@ export default function VoiceRecorder({ orgId, onTranscribed }: Props) {
   }
 
   return (
-    <div>
-      <button type="button" onClick={recording ? stop : start} disabled={isLoading}>
-        {isLoading ? "Transcribing..." : recording ? "Stop recording" : "Record voice"}
-      </button>{" "}
-      <small>Voice audio is sent to Groq for transcription and not retained by DeskPilot; see Groq's privacy policy.</small>
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          variant={recording ? "danger" : "secondary"}
+          loading={isLoading}
+          onClick={recording ? stop : start}
+        >
+          {isLoading ? "Transcribing..." : recording ? "Stop recording" : "Record voice"}
+        </Button>
+        <small className="text-xs text-slate-500">
+          Voice audio is sent to Groq for transcription and not retained by DeskPilot; see Groq's privacy policy.
+        </small>
+      </div>
       {(localError || error) && (
-        <p role="alert">{localError || errorText(error)}</p>
+        <ErrorMessage message={localError || errorText(error)} />
       )}
     </div>
   );

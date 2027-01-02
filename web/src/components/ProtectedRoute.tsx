@@ -3,6 +3,7 @@ import { Navigate, Outlet } from "react-router-dom";
 import { useMeQuery } from "../api";
 import { useAppSelector } from "../hooks";
 import { useOrgSocket } from "../useOrgSocket";
+import AppLayout from "./AppLayout";
 
 function Realtime() {
   const { data: me } = useMeQuery();
@@ -16,7 +17,9 @@ export default function ProtectedRoute() {
   return (
     <>
       <Realtime />
-      <Outlet />
+      <AppLayout>
+        <Outlet />
+      </AppLayout>
     </>
   );
 }

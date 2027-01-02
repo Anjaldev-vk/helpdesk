@@ -2,7 +2,9 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
 import { useLoginMutation } from "../api";
+import AuthSplitLayout from "../components/AuthSplitLayout";
 import GoogleAuthButton from "../components/GoogleAuthButton";
+import { Button, Card, ErrorMessage, Input } from "../components/ui";
 import { useCompleteAuth } from "../features/auth/useCompleteAuth";
 
 export default function LoginPage() {
@@ -22,32 +24,46 @@ export default function LoginPage() {
   }
 
   return (
-    <main style={{ maxWidth: 360, margin: "4rem auto" }}>
-      <h1>Sign in</h1>
-      <form onSubmit={onSubmit}>
-        <p>
-          <input
+    <AuthSplitLayout
+      title="Sign in to your desk"
+      subtitle="Enter your workspace email and password."
+      footer={
+        <p className="text-sm text-ink-muted">
+          New company?{" "}
+          <Link to="/register" className="font-medium text-signal-blue hover:underline">
+            Create workspace
+          </Link>
+        </p>
+      }
+    >
+      <Card>
+        <form onSubmit={onSubmit} className="space-y-4">
+          <Input
+            label="Email"
             type="email"
             placeholder="Email"
             value={email}
             required
             onChange={(e) => setEmail(e.target.value)}
           />
-        </p>
-        <p>
-          <input
+          <Input
+            label="Password"
             type="password"
             placeholder="Password"
             value={password}
             required
             onChange={(e) => setPassword(e.target.value)}
           />
-        </p>
-        <button disabled={isLoading}>{isLoading ? "Signing in..." : "Sign in"}</button>
-        {isError && <p role="alert">Wrong email or password, or too many attempts.</p>}
-      </form>
-      <GoogleAuthButton />
-      <p>New company? <Link to="/register">Create a workspace</Link></p>
-    </main>
+          {isError && (
+            <ErrorMessage message="Wrong email or password, or too many attempts." />
+          )}
+          <Button type="submit" loading={isLoading} className="w-full">
+            {isLoading ? "Signing in..." : "Sign in"}
+          </Button>
+        </form>
+
+        <GoogleAuthButton />
+      </Card>
+    </AuthSplitLayout>
   );
 }

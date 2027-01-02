@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { useAcceptInviteMutation } from "../api";
+import AuthSplitLayout from "../components/AuthSplitLayout";
+import { Button, Card, ErrorMessage, Input } from "../components/ui";
 import { errorText } from "../errors";
 
 export default function AcceptInvitePage() {
@@ -20,25 +22,42 @@ export default function AcceptInvitePage() {
     }
   }
 
-  if (!token) return <p>This invitation link is incomplete.</p>;
-
   return (
-    <main style={{ maxWidth: 360, margin: "4rem auto" }}>
-      <h1>Join your team</h1>
-      <p>New here? Choose a password. Already have an account? Enter your current password.</p>
-      <form onSubmit={onSubmit}>
-        <p>
-          <input
-            type="password"
-            placeholder="Password"
-            value={password}
-            required
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </p>
-        <button disabled={isLoading}>Join</button>
-        {error && <p role="alert">{errorText(error)}</p>}
-      </form>
-    </main>
+    <AuthSplitLayout
+      title="Join your team"
+      subtitle={
+        token
+          ? "New here? Choose a password. Already have an account? Enter your current password."
+          : undefined
+      }
+    >
+      <Card>
+        {!token ? (
+          <div className="space-y-4">
+            <ErrorMessage message="This invitation link is incomplete." />
+            <p className="text-sm text-ink-muted">
+              <Link to="/login" className="font-medium text-signal-blue hover:underline">
+                Go to sign in
+              </Link>
+            </p>
+          </div>
+        ) : (
+          <form onSubmit={onSubmit} className="space-y-4">
+            <Input
+              label="Password"
+              type="password"
+              placeholder="Password"
+              value={password}
+              required
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            {error && <ErrorMessage message={errorText(error)} />}
+            <Button type="submit" loading={isLoading} className="w-full">
+              Join
+            </Button>
+          </form>
+        )}
+      </Card>
+    </AuthSplitLayout>
   );
 }
