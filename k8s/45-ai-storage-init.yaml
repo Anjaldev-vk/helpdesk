@@ -1,0 +1,31 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ai-storage-init
+  namespace: deskpilot
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: ai-storage-init
+          image: helpdesk-ai:v3
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - python scripts/init_dynamodb.py && python scripts/rebuild_qdrant.py
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: AI_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: app-secrets, key: AI_DB_PASSWORD}}
+            - name: AI_DATABASE_URL
+              value: postgresql+asyncpg://ai_user:$(AI_DB_PASSWORD)@db:5432/ai_db
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
